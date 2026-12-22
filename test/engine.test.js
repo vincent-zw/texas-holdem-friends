@@ -1,0 +1,111 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { evaluateBestHand, compareHands } = require('../server/handEvaluator');
+const { PokerRoom } = require('../server/pokerEngine');
+
+function c(code) {
+  const suit = code.slice(-1);
+  const rankStr = code.slice(0, -1);
+  const map = { J: 11, Q: 12, K: 13, A: 14 };
+  const rank = map[rankStr] || Number(rankStr);
+  return { rank, suit, label: rankStr, code };
+}
+
+test('Hand evaluator recognizes Royal Flush, Wheel Straight, Full House, and kickers', () => {
+  const royal = evaluateBestHand([c('As'), c('Ks'), c('Qs'), c('Js'), c('10s'), c('2d'), c('3c')]);
+  assert.equal(royal.category, 9);
+  assert.equal(royal.name, '皇家同花顺');
+
+  const wheel = evaluateBestHand([c('As'), c('2h'), c('3d'), c('4c'), c('5s'), c('Kd'), c('9c')]);
+  assert.equal(wheel.category, 4);
+  assert.equal(wheel.name, '顺子');
+  assert.equal(wheel.tiebreakers[0], 5);
+
+  const fh = evaluateBestHand([c('Ks'), c('Kh'), c('Kd'), c('7c'), c('7s'), c('2d'), c('3c')]);
+  assert.equal(fh.category, 6);
+  assert.equal(fh.name, '葫芦');
+
+  const pairAceKing = evaluateBestHand([c('As'), c('Ah'), c('Kd'), c('9c'), c('4s')]);
+  const pairAceQueen = evaluateBestHand([c('Ad'), c('Ac'), c('Qh'), c('9s'), c('4d')]);
+  assert.ok(compareHands(pairAceKing, pairAceQueen) > 0);
+});
+
+test('Rebuy approval flow, mid-hand pending rebuy, and ledger accounting', () => {
+  const room = new PokerRoom({
+    id: 'TEST01',
+    smallBlind: 10,
+    bigBlind: 20,
+    defaultBuyIn: 1000,
+    requireRebuyApproval: true
+  });
+
+  const { player: admin } = room.addPlayer({ name: '房主', socketId: 's1', isAdmin: true });
+  const { player: bob } = room.addPlayer({ name: '小李', socketId: 's2' });
+
+  // Start a hand
+  room.startHand();
+  assert.equal(room.phase, 'preflop');
+
+  // Bob requests rebuy mid-hand -> should require approval
+  const reqRes = room.requestRebuy(bob.id, 500, '加点子弹');
+  assert.equal(reqRes.autoApproved, false);
+  assert.equal(room.rebuyRequests.length, 1);
+
+  // Admin approves mid-hand -> goes to pendingRebuy, not active chips
+  const chipsBefore = bob.chips;
+  const approveRes = room.approveRebuy(admin.id, reqRes.request.id);
+  assert.equal(approveRes.immediate, false);
+  assert.equal(bob.chips, chipsBefore);
+  assert.equal(bob.pendingRebuy, 500);
+  assert.equal(bob.totalBuyIn, 1500);
+
+  // Finish hand by folding current actor
+  const actor = room.getPlayerBySeat(room.turnSeat);
+  const actRes = room.handleAction(actor.id, 'fold');
+  assert.equal(actRes.handEnded, true);
+  assert.equal(room.phase, 'showdown');
+
+  // Start next hand -> pending rebuy is applied to chips
+  const bobChipsAfterHand = bob.chips;
+  room.startHand();
+  assert.equal(bob.pendingRebuy, 0);
+  // Bob posted either SB (10) or BB (20), so chips should be bobChipsAfterHand + 500 - blind
+  assert.ok(bob.chips === bobChipsAfterHand + 500 - 10 || bob.chips === bobChipsAfterHand + 500 - 20);
+
+  // Verify ledger net sum across all players is 0 (conservation of chips)
+  const summary = room.getLedgerSummary();
+  const totalNet = summary.players.reduce((s, p) => s + p.net, 0) + room.getTotalPot();
+  assert.equal(totalNet, 0);
+});
+
+test('Side pot calculation splits correctly on unequal All-ins', () => {
+  const room = new PokerRoom({ id: 'TEST02', smallBlind: 10, bigBlind: 20, defaultBuyIn: 100 });
+  const { player: p1 } = room.addPlayer({ name: 'A', socketId: 's1', isAdmin: true, buyIn: 100 });
+  const { player: p2 } = room.addPlayer({ name: 'B', socketId: 's2', buyIn: 300 });
+  const { player: p3 } = room.addPlayer({ name: 'C', socketId: 's3', buyIn: 500 });
+
+  room.startHand();
+  // Simulate all three going all-in
+  while (room.isHandActive() && room.turnSeat !== null) {
+    const actor = room.getPlayerBySeat(room.turnSeat);
+    const res = room.handleAction(actor.id, 'allin');
+    if (res.needsRunout || res.handEnded) break;
+  }
+
+  const pots = room.calculateSidePots();
+  assert.equal(pots.length, 3);
+  assert.equal(pots[0].amount, 300); // 100 * 3
+  assert.equal(pots[0].eligibleIds.length, 3);
+  assert.equal(pots[1].amount, 400); // (300 - 100) * 2
+  assert.equal(pots[1].eligibleIds.length, 2);
+  assert.equal(pots[2].amount, 200); // (500 - 300) * 1
+  assert.equal(pots[2].eligibleIds.length, 1);
+
+  // Run out to showdown and verify chip conservation
+  while (room.isHandActive()) {
+    room.advanceStreet();
+  }
+  assert.equal(room.phase, 'showdown');
+  const totalChips = p1.chips + p2.chips + p3.chips;
+  assert.equal(totalChips, 900);
+});

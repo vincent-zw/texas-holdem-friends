@@ -1,0 +1,763 @@
+(() => {
+  const socket = io();
+  const STORAGE_KEY = 'texas_holdem_session_v1';
+
+  const SUIT_SYMBOLS = { s: '♠', h: '♥', d: '♦', c: '♣' };
+  const RED_SUITS = new Set(['h', 'd']);
+
+  let state = null;
+  let currentRoomId = null;
+
+  // ==================== DOM HELPERS ====================
+  const $ = (id) => document.getElementById(id);
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function showToast(message, type = 'info') {
+    const el = document.createElement('div');
+    el.className = `toast ${type}`;
+    el.textContent = message;
+    $('toast-container').appendChild(el);
+    setTimeout(() => el.remove(), 3200);
+  }
+
+  function loadSession() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    } catch {
+      return null;
+    }
+  }
+
+  function saveSession(data) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }
+
+  function clearSession() {
+    localStorage.removeItem(STORAGE_KEY);
+  }
+
+  function openModal(id) {
+    $(id).classList.remove('hidden');
+  }
+
+  function closeModal(id) {
+    $(id).classList.add('hidden');
+  }
+
+  // ==================== TABS & MODALS ====================
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      const tab = btn.dataset.tab;
+      $('create-form').classList.toggle('hidden', tab !== 'create');
+      $('join-form').classList.toggle('hidden', tab !== 'join');
+    });
+  });
+
+  document.querySelectorAll('[data-close]').forEach((el) => {
+    el.addEventListener('click', () => closeModal(el.dataset.close));
+  });
+
+  // Check URL ?room=XXXXXX
+  const urlParams = new URLSearchParams(window.location.search);
+  const inviteRoom = (urlParams.get('room') || '').trim().toUpperCase();
+  const saved = loadSession();
+
+  if (saved && saved.name) {
+    $('create-name').value = saved.name;
+    $('join-name').value = saved.name;
+  }
+
+  if (inviteRoom) {
+    $('join-room-id').value = inviteRoom;
+    document.querySelector('.tab-btn[data-tab="join"]').click();
+  }
+
+  // Auto-reconnect if saved session matches current inviteRoom (or no inviteRoom)
+  if (saved && saved.roomId && saved.token && (!inviteRoom || inviteRoom === saved.roomId)) {
+    socket.emit(
+      'join_room',
+      {
+        roomId: saved.roomId,
+        playerName: saved.name,
+        token: saved.token
+      },
+      (res) => {
+        if (res && res.ok) {
+          currentRoomId = res.roomId;
+          enterGameView();
+          showToast('已自动重连回房间', 'success');
+        }
+      }
+    );
+  }
+
+  function enterGameView() {
+    $('lobby-view').classList.add('hidden');
+    $('game-view').classList.remove('hidden');
+  }
+
+  function enterLobbyView() {
+    $('game-view').classList.add('hidden');
+    $('lobby-view').classList.remove('hidden');
+    state = null;
+    currentRoomId = null;
+  }
+
+  // ==================== CREATE & JOIN ====================
+  $('create-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const [sb, bb] = $('create-blinds').value.split('/').map(Number);
+    const playerName = $('create-name').value.trim();
+    const roomName = $('create-room-name').value.trim();
+    const defaultBuyIn = Number($('create-buyin').value) || 1000;
+    const password = $('create-password').value.trim();
+    const requireRebuyApproval = $('create-approval').checked;
+
+    socket.emit(
+      'create_room',
+      {
+        playerName,
+        roomName,
+        smallBlind: sb,
+        bigBlind: bb,
+        defaultBuyIn,
+        password,
+        requireRebuyApproval
+      },
+      (res) => {
+        if (!res || !res.ok) {
+          showToast(res?.error || '创建房间失败', 'error');
+          return;
+        }
+        currentRoomId = res.roomId;
+        saveSession({ roomId: res.roomId, token: res.token, name: playerName });
+        history.replaceState(null, '', `?room=${res.roomId}`);
+        enterGameView();
+        showToast(`房间 ${res.roomId} 创建成功，点顶部房间号可复制邀请链接`, 'success');
+      }
+    );
+  });
+
+  $('join-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const roomId = $('join-room-id').value.trim().toUpperCase();
+    const playerName = $('join-name').value.trim();
+    const password = $('join-password').value.trim();
+    const existing = loadSession();
+    const token = existing && existing.roomId === roomId ? existing.token : undefined;
+
+    socket.emit('join_room', { roomId, playerName, password, token }, (res) => {
+      if (!res || !res.ok) {
+        showToast(res?.error || '加入房间失败', 'error');
+        return;
+      }
+      currentRoomId = res.roomId;
+      saveSession({ roomId: res.roomId, token: res.token, name: playerName });
+      history.replaceState(null, '', `?room=${res.roomId}`);
+      enterGameView();
+    });
+  });
+
+  // ==================== TOP BAR ACTIONS ====================
+  $('btn-copy-invite').addEventListener('click', () => {
+    if (!currentRoomId) return;
+    const link = `${window.location.origin}/?room=${currentRoomId}`;
+    navigator.clipboard
+      .writeText(link)
+      .then(() => showToast(`邀请链接已复制：${link}`, 'success'))
+      .catch(() => showToast(`房间号：${currentRoomId}`, 'info'));
+  });
+
+  $('btn-open-rebuy').addEventListener('click', () => {
+    renderRebuyModal();
+    openModal('rebuy-modal');
+  });
+
+  $('btn-open-ledger').addEventListener('click', () => {
+    renderLedgerModal();
+    openModal('ledger-modal');
+  });
+
+  $('btn-open-admin').addEventListener('click', () => {
+    renderAdminModal();
+    openModal('admin-modal');
+  });
+
+  $('btn-toggle-log').addEventListener('click', () => {
+    $('log-drawer').classList.toggle('hidden');
+  });
+  $('btn-close-log').addEventListener('click', () => {
+    $('log-drawer').classList.add('hidden');
+  });
+
+  $('chat-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = $('chat-input').value.trim();
+    if (!text) return;
+    socket.emit('chat_message', { text }, (res) => {
+      if (res && res.ok) {
+        $('chat-input').value = '';
+      } else {
+        showToast(res?.error || '发送失败', 'error');
+      }
+    });
+  });
+
+  // ==================== SEAT & GAME CONTROLS ====================
+  $('btn-sit-out').addEventListener('click', () => {
+    if (!state || !state.me) return;
+    socket.emit('toggle_sit_out', { sitOut: !state.me.sittingOut }, (res) => {
+      if (!res?.ok) showToast(res?.error || '操作失败', 'error');
+    });
+  });
+
+  $('btn-stand-up').addEventListener('click', () => {
+    socket.emit('stand_up', (res) => {
+      if (!res?.ok) showToast(res?.error || '离座失败', 'error');
+    });
+  });
+
+  $('btn-admin-start').addEventListener('click', () => {
+    socket.emit('start_game', (res) => {
+      if (!res?.ok) showToast(res?.error || '无法开始牌局', 'error');
+    });
+  });
+
+  // ==================== BETTING CONTROLS ====================
+  $('btn-fold').addEventListener('click', () => sendAction('fold'));
+
+  $('btn-check-call').addEventListener('click', () => {
+    if (!state || !state.myTurn) return;
+    sendAction(state.myTurn.canCheck ? 'check' : 'call');
+  });
+
+  $('btn-toggle-raise').addEventListener('click', () => {
+    $('raise-panel').classList.toggle('hidden');
+  });
+
+  $('raise-slider').addEventListener('input', () => {
+    $('raise-input').value = $('raise-slider').value;
+  });
+
+  $('raise-input').addEventListener('input', () => {
+    $('raise-slider').value = $('raise-input').value;
+  });
+
+  document.querySelectorAll('[data-quick]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!state || !state.myTurn) return;
+      const t = state.myTurn;
+      const pot = state.pot || state.bigBlind * 2;
+      let target = t.minRaiseTo;
+      const kind = btn.dataset.quick;
+      if (kind === 'min') target = t.minRaiseTo;
+      else if (kind === 'half') target = Math.max(t.minRaiseTo, Math.round(t.currentBet + pot * 0.5));
+      else if (kind === 'twothirds') target = Math.max(t.minRaiseTo, Math.round(t.currentBet + pot * 0.67));
+      else if (kind === 'pot') target = Math.max(t.minRaiseTo, Math.round(t.currentBet + pot));
+      else if (kind === 'allin') {
+        sendAction('allin');
+        return;
+      }
+      target = Math.min(t.maxBet, target);
+      $('raise-slider').value = target;
+      $('raise-input').value = target;
+    });
+  });
+
+  $('btn-confirm-raise').addEventListener('click', () => {
+    const val = Number($('raise-input').value);
+    sendAction('raise', val);
+  });
+
+  function sendAction(action, amount) {
+    socket.emit('player_action', { action, amount }, (res) => {
+      if (!res || !res.ok) {
+        showToast(res?.error || '操作失败', 'error');
+      } else {
+        $('raise-panel').classList.add('hidden');
+      }
+    });
+  }
+
+  // ==================== REBUY MODAL ====================
+  document.querySelectorAll('[data-rebuy]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      $('rebuy-amount').value = btn.dataset.rebuy;
+    });
+  });
+
+  $('rebuy-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const amount = Number($('rebuy-amount').value);
+    const note = $('rebuy-note').value.trim();
+    socket.emit('request_rebuy', { amount, note }, (res) => {
+      if (!res || !res.ok) {
+        showToast(res?.error || '补码申请失败', 'error');
+        return;
+      }
+      $('rebuy-note').value = '';
+      if (res.autoApproved) {
+        showToast(
+          res.immediate ? `补码 +${res.amount} 已立即到账` : `补码 +${res.amount} 已登记，本局结束后自动到账`,
+          'success'
+        );
+        closeModal('rebuy-modal');
+      } else {
+        showToast('补码申请已提交，等待管理员审批', 'info');
+        renderRebuyModal();
+      }
+    });
+  });
+
+  function renderRebuyModal() {
+    if (!state) return;
+    const isAdmin = state.me?.isAdmin;
+    if (isAdmin || !state.requireRebuyApproval) {
+      $('rebuy-mode-tip').textContent =
+        '当前可直接补码（若正在牌局中，补码将在本局结束后自动生效，并计入账本）。';
+    } else {
+      $('rebuy-mode-tip').textContent =
+        '当前开启了管理员审批：提交后管理员同意即可生效（牌局中则下局自动到账）。';
+    }
+
+    const mine = (state.rebuyRequests || []).filter((r) => r.playerId === state.me?.id);
+    if (mine.length > 0) {
+      $('my-pending-rebuys').classList.remove('hidden');
+      $('my-pending-rebuys-list').innerHTML = mine
+        .map(
+          (r) =>
+            `<div class="list-row"><span>申请 +${r.amount} ${r.note ? `(${escapeHtml(r.note)})` : ''}</span><span style="color:#eab308">待审批</span></div>`
+        )
+        .join('');
+    } else {
+      $('my-pending-rebuys').classList.add('hidden');
+    }
+  }
+
+  // ==================== LEDGER MODAL ====================
+  $('btn-copy-settlement').addEventListener('click', () => {
+    if (!state) return;
+    const lines = [
+      `【${state.name} 结算单】房间号: ${state.roomId} | 共 ${state.handNumber} 局`,
+      '------------------------'
+    ];
+    const sorted = [...state.ledger.players].sort((a, b) => b.net - a.net);
+    for (const p of sorted) {
+      const sign = p.net > 0 ? '+' : '';
+      lines.push(`${p.name}：买入 ${p.totalBuyIn} | 剩余 ${p.currentChips} | 盈亏 ${sign}${p.net}`);
+    }
+    const text = lines.join('\n');
+    navigator.clipboard
+      .writeText(text)
+      .then(() => showToast('结算单已复制，可直接粘贴到微信群', 'success'))
+      .catch(() => showToast('复制失败，请手动截图', 'warn'));
+  });
+
+  function renderLedgerModal() {
+    if (!state) return;
+    const sorted = [...state.ledger.players].sort((a, b) => b.net - a.net);
+    $('ledger-summary-body').innerHTML = sorted
+      .map((p) => {
+        const cls = p.net > 0 ? 'profit-pos' : p.net < 0 ? 'profit-neg' : '';
+        const sign = p.net > 0 ? '+' : '';
+        return `<tr>
+          <td>${escapeHtml(p.name)}</td>
+          <td>${p.totalBuyIn}</td>
+          <td>${p.currentChips}</td>
+          <td class="${cls}">${sign}${p.net}</td>
+        </tr>`;
+      })
+      .join('');
+
+    const hist = state.ledger.history || [];
+    $('ledger-history-list').innerHTML = hist.length
+      ? hist
+          .map((h) => {
+            const t = new Date(h.time).toLocaleTimeString('zh-CN', { hour12: false });
+            const sign = h.amount > 0 ? '+' : '';
+            const cls = h.amount > 0 ? 'profit-pos' : 'profit-neg';
+            return `<div class="list-row">
+              <span>${escapeHtml(h.playerName)} · ${escapeHtml(h.note || h.type)} <small style="color:#94a3b8">(${t}, 操作人:${escapeHtml(h.by)})</small></span>
+              <span class="${cls}">${sign}${h.amount}</span>
+            </div>`;
+          })
+          .join('')
+      : '<div class="tip-text">暂无明细</div>';
+  }
+
+  // ==================== ADMIN MODAL ====================
+  $('adm-btn-next-hand').addEventListener('click', () => {
+    socket.emit('start_game', (res) => {
+      if (!res?.ok) showToast(res?.error || '无法开始下一局', 'error');
+      else closeModal('admin-modal');
+    });
+  });
+
+  $('adm-btn-pause').addEventListener('click', () => {
+    if (!state) return;
+    socket.emit('admin_update_settings', { paused: !state.paused }, (res) => {
+      if (!res?.ok) showToast(res?.error || '操作失败', 'error');
+    });
+  });
+
+  $('adm-chk-approval').addEventListener('change', (e) => {
+    socket.emit('admin_update_settings', { requireRebuyApproval: e.target.checked }, (res) => {
+      if (!res?.ok) showToast(res?.error || '设置失败', 'error');
+    });
+  });
+
+  $('adm-chk-autodeal').addEventListener('change', (e) => {
+    socket.emit('admin_update_settings', { autoDeal: e.target.checked }, (res) => {
+      if (!res?.ok) showToast(res?.error || '设置失败', 'error');
+    });
+  });
+
+  $('adm-blinds-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const sb = Number($('adm-sb').value);
+    const bb = Number($('adm-bb').value);
+    socket.emit('admin_update_settings', { smallBlind: sb, bigBlind: bb }, (res) => {
+      if (!res?.ok) showToast(res?.error || '修改失败', 'error');
+      else showToast('盲注已更新', 'success');
+    });
+  });
+
+  function renderAdminModal() {
+    if (!state || !state.me?.isAdmin) return;
+
+    // Pending rebuy approvals
+    const reqs = state.rebuyRequests || [];
+    if (reqs.length === 0) {
+      $('admin-rebuy-list').innerHTML = '<div class="tip-text" style="margin:0">暂无待审批补码申请</div>';
+    } else {
+      $('admin-rebuy-list').innerHTML = reqs
+        .map(
+          (r) => `<div class="list-row">
+            <div>
+              <strong>${escapeHtml(r.playerName)}</strong> 申请补码 <strong style="color:#4ade80">+${r.amount}</strong>
+              ${r.note ? `<div style="font-size:12px;color:#94a3b8">备注：${escapeHtml(r.note)}</div>` : ''}
+            </div>
+            <div class="list-row-actions">
+              <button class="btn btn-xs btn-primary" data-approve="${r.id}">同意</button>
+              <button class="btn btn-xs btn-danger" data-reject="${r.id}">拒绝</button>
+            </div>
+          </div>`
+        )
+        .join('');
+
+      $('admin-rebuy-list').querySelectorAll('[data-approve]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          socket.emit('admin_approve_rebuy', { requestId: btn.dataset.approve }, (res) => {
+            if (!res?.ok) showToast(res?.error || '审批失败', 'error');
+          });
+        });
+      });
+      $('admin-rebuy-list').querySelectorAll('[data-reject]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          socket.emit('admin_reject_rebuy', { requestId: btn.dataset.reject }, (res) => {
+            if (!res?.ok) showToast(res?.error || '操作失败', 'error');
+          });
+        });
+      });
+    }
+
+    // Settings
+    $('adm-btn-pause').textContent = state.paused ? '恢复自动开局' : '本局后暂停';
+    $('adm-chk-approval').checked = state.requireRebuyApproval;
+    $('adm-chk-autodeal').checked = state.autoDeal;
+    if (document.activeElement !== $('adm-sb')) $('adm-sb').value = state.pendingBlinds?.smallBlind || state.smallBlind;
+    if (document.activeElement !== $('adm-bb')) $('adm-bb').value = state.pendingBlinds?.bigBlind || state.bigBlind;
+
+    // Players list
+    $('admin-players-list').innerHTML = state.players
+      .map((p) => {
+        const isSelf = p.id === state.me.id;
+        return `<div class="list-row">
+          <div>
+            <strong>${p.isAdmin ? '👑 ' : ''}${escapeHtml(p.name)}</strong>
+            <span style="color:#eab308;margin-left:6px">筹码 ${p.chips}${p.pendingRebuy > 0 ? ` (+${p.pendingRebuy}待生效)` : ''}</span>
+            <span style="color:#94a3b8;font-size:12px;margin-left:6px">${p.seat !== null ? `${p.seat + 1}号位` : '旁观'}${!p.connected ? ' · 离线' : ''}</span>
+          </div>
+          <div class="list-row-actions">
+            <button class="btn btn-xs btn-primary" data-add1k="${p.id}">+1000</button>
+            <button class="btn btn-xs btn-ghost" data-custom-chip="${p.id}">调码</button>
+            ${!isSelf ? `<button class="btn btn-xs btn-ghost" data-transfer="${p.id}">转管理</button>` : ''}
+            ${!isSelf ? `<button class="btn btn-xs btn-danger" data-kick="${p.id}">踢出</button>` : ''}
+          </div>
+        </div>`;
+      })
+      .join('');
+
+    $('admin-players-list').querySelectorAll('[data-add1k]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        socket.emit('admin_adjust_chips', { targetPlayerId: btn.dataset.add1k, delta: 1000, note: '管理员快捷发码' }, (res) => {
+          if (!res?.ok) showToast(res?.error || '操作失败', 'error');
+          else showToast('已发码 +1000', 'success');
+        });
+      });
+    });
+
+    $('admin-players-list').querySelectorAll('[data-custom-chip]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const raw = prompt('输入增减筹码数（正数发码，负数退码，例如 500 或 -500）：', '1000');
+        if (raw === null) return;
+        const delta = Number(raw);
+        if (!Number.isFinite(delta) || delta === 0) {
+          showToast('请输入非零数字', 'warn');
+          return;
+        }
+        socket.emit('admin_adjust_chips', { targetPlayerId: btn.dataset.customChip, delta, note: delta > 0 ? '管理员发码' : '管理员退码' }, (res) => {
+          if (!res?.ok) showToast(res?.error || '操作失败', 'error');
+          else showToast(`筹码已调整 ${delta > 0 ? '+' : ''}${delta}`, 'success');
+        });
+      });
+    });
+
+    $('admin-players-list').querySelectorAll('[data-transfer]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!confirm('确定要将管理员权限转让给该玩家吗？')) return;
+        socket.emit('admin_transfer', { targetPlayerId: btn.dataset.transfer }, (res) => {
+          if (!res?.ok) showToast(res?.error || '转让失败', 'error');
+          else {
+            showToast('已转让管理员权限', 'info');
+            closeModal('admin-modal');
+          }
+        });
+      });
+    });
+
+    $('admin-players-list').querySelectorAll('[data-kick]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!confirm('确定将该玩家移出房间吗？')) return;
+        socket.emit('admin_kick', { targetPlayerId: btn.dataset.kick }, (res) => {
+          if (!res?.ok) showToast(res?.error || '踢出失败', 'error');
+        });
+      });
+    });
+  }
+
+  // ==================== RENDERING ====================
+  function renderCardHtml(card, small = false) {
+    const sizeCls = small ? 'sm' : '';
+    if (!card) return `<div class="card slot ${sizeCls}"></div>`;
+    if (card.hidden) return `<div class="card back ${sizeCls}"></div>`;
+    const colorCls = RED_SUITS.has(card.suit) ? 'red' : '';
+    return `<div class="card ${sizeCls} ${colorCls}">
+      <span class="rank">${escapeHtml(card.label)}</span>
+      <span class="suit">${SUIT_SYMBOLS[card.suit] || ''}</span>
+    </div>`;
+  }
+
+  function renderState() {
+    if (!state) return;
+
+    // Header
+    $('hdr-room-name').textContent = state.name;
+    $('hdr-room-id').textContent = state.roomId;
+    const blindTxt = state.pendingBlinds
+      ? `盲注 ${state.smallBlind}/${state.bigBlind} (下局 ${state.pendingBlinds.smallBlind}/${state.pendingBlinds.bigBlind})`
+      : `盲注 ${state.smallBlind}/${state.bigBlind}`;
+    $('hdr-blinds').textContent = blindTxt;
+    $('hdr-hand').textContent = `第 ${state.handNumber} 局`;
+
+    // Admin button & badge
+    const isAdmin = Boolean(state.me?.isAdmin);
+    $('btn-open-admin').classList.toggle('hidden', !isAdmin);
+    if (isAdmin) {
+      const cnt = state.pendingRebuyCount || 0;
+      $('admin-badge').textContent = cnt;
+      $('admin-badge').classList.toggle('hidden', cnt === 0);
+    }
+
+    // Pot & Side Pots
+    $('pot-display').textContent = `底池 ${state.pot}`;
+    if (state.pots && state.pots.length > 1) {
+      $('side-pots-display').classList.remove('hidden');
+      $('side-pots-display').textContent = state.pots
+        .map((p, i) => `${i === 0 ? '主池' : `边池${i}`} ${p.amount}`)
+        .join(' · ');
+    } else {
+      $('side-pots-display').classList.add('hidden');
+    }
+
+    // Community Cards (5 slots)
+    const commHtml = [];
+    for (let i = 0; i < 5; i++) {
+      commHtml.push(renderCardHtml(state.communityCards[i], false));
+    }
+    $('community-cards').innerHTML = commHtml.join('');
+
+    // Status banner
+    const phaseMap = {
+      waiting: '等待开局',
+      preflop: '翻前下注',
+      flop: '翻牌圈',
+      turn: '转牌圈',
+      river: '河牌圈',
+      showdown: '摊牌结算'
+    };
+    if (state.phase === 'showdown' && state.winners.length > 0) {
+      const winText = state.winners
+        .map((w) => `🏆 ${w.playerName} +${w.amount}（${w.handName}）`)
+        .join(' | ');
+      $('status-banner').textContent = winText + (state.paused ? ' · 已暂停' : '');
+    } else if (state.phase === 'waiting') {
+      $('status-banner').textContent = isAdmin
+        ? '人数满 2 人后，点击右下角「开始游戏」发牌'
+        : '等待管理员开始游戏...';
+    } else {
+      const activePlayer = state.players.find((p) => p.seat === state.turnSeat);
+      $('status-banner').textContent = activePlayer
+        ? `${phaseMap[state.phase]} · 等待 ${activePlayer.name} 行动`
+        : `${phaseMap[state.phase]} · 发牌中...`;
+    }
+
+    // Render 9 seats (rotate so my seat is at visual pos 0)
+    const mySeat = state.me?.seat;
+    const offset = mySeat !== null && mySeat !== undefined ? mySeat : 0;
+    const winnerIds = new Set((state.winners || []).map((w) => w.playerId));
+    const seatByIndex = new Map();
+    for (const p of state.players) {
+      if (p.seat !== null) seatByIndex.set(p.seat, p);
+    }
+
+    const seatsHtml = [];
+    for (let actualSeat = 0; actualSeat < state.maxSeats; actualSeat++) {
+      const visualPos = (actualSeat - offset + state.maxSeats) % state.maxSeats;
+      const p = seatByIndex.get(actualSeat);
+      if (!p) {
+        seatsHtml.push(
+          `<div class="seat" data-pos="${visualPos}">
+            <div class="seat-empty" data-sit="${actualSeat}">+ ${actualSeat + 1}号位</div>
+          </div>`
+        );
+      } else {
+        const isMe = p.id === state.me?.id;
+        const isTurn = state.turnSeat === actualSeat;
+        const isWinner = winnerIds.has(p.id);
+        const cls = [
+          'seat-card',
+          isMe ? 'is-me' : '',
+          isTurn ? 'is-turn' : '',
+          isWinner ? 'is-winner' : '',
+          p.folded && p.inHand ? 'is-folded' : ''
+        ]
+          .filter(Boolean)
+          .join(' ');
+
+        let roleChip = '';
+        if (state.dealerSeat === actualSeat) roleChip = '<span class="role-chip dealer">D</span>';
+        else if (state.sbSeat === actualSeat && state.phase !== 'waiting') roleChip = '<span class="role-chip sb">SB</span>';
+        else if (state.bbSeat === actualSeat && state.phase !== 'waiting') roleChip = '<span class="role-chip bb">BB</span>';
+
+        const betPill = p.currentBet > 0 ? `<span class="seat-bet-pill">${p.currentBet}</span>` : '';
+        const cardsHtml = p.holeCards.length
+          ? p.holeCards.map((c) => renderCardHtml(c, true)).join('')
+          : '';
+
+        let subTag = p.lastAction || '';
+        if (p.sittingOut) subTag = '暂离';
+        else if (!p.connected) subTag = '断线';
+        else if (p.chips === 0 && !p.inHand) subTag = '筹码不足·请补码';
+        else if (p.handName && state.phase === 'showdown' && !p.folded) subTag = p.handName;
+
+        seatsHtml.push(
+          `<div class="seat" data-pos="${visualPos}">
+            <div class="${cls}">
+              ${roleChip}
+              ${betPill}
+              <div class="seat-cards-row">${cardsHtml}</div>
+              <div class="seat-name">${p.isAdmin ? '👑 ' : ''}${escapeHtml(p.name)}</div>
+              <div class="seat-chips">${p.chips}</div>
+              ${p.pendingRebuy > 0 ? `<div class="seat-pending">+${p.pendingRebuy} 下局生效</div>` : ''}
+              ${subTag ? `<div class="seat-action-tag">${escapeHtml(subTag)}</div>` : ''}
+            </div>
+          </div>`
+        );
+      }
+    }
+    $('seats-layer').innerHTML = seatsHtml.join('');
+
+    $('seats-layer').querySelectorAll('[data-sit]').forEach((el) => {
+      el.addEventListener('click', () => {
+        socket.emit('take_seat', { seat: Number(el.dataset.sit) }, (res) => {
+          if (!res?.ok) showToast(res?.error || '入座失败', 'error');
+        });
+      });
+    });
+
+    // Action log
+    $('action-log-list').innerHTML = (state.actionLog || [])
+      .map((l) => `<div>${escapeHtml(l.message)}</div>`)
+      .join('');
+    $('action-log-list').scrollTop = $('action-log-list').scrollHeight;
+
+    // Bottom bar info
+    const meFull = state.players.find((p) => p.id === state.me?.id);
+    $('my-hand-hint').textContent =
+      meFull && meFull.handName && !meFull.folded ? `当前牌型：${meFull.handName}` : '';
+
+    const seated = state.me?.seat !== null && state.me?.seat !== undefined;
+    $('btn-sit-out').classList.toggle('hidden', !seated);
+    $('btn-stand-up').classList.toggle('hidden', !seated);
+    if (seated) {
+      $('btn-sit-out').textContent = state.me.sittingOut ? '回到牌桌' : '下局暂离';
+    }
+
+    const canStart = isAdmin && (state.phase === 'waiting' || state.phase === 'showdown');
+    $('btn-admin-start').classList.toggle('hidden', !canStart);
+    $('btn-admin-start').textContent = state.handNumber === 0 ? '开始游戏' : '开始下一局';
+
+    // Betting controls
+    const t = state.myTurn;
+    if (t) {
+      $('bet-controls').classList.remove('hidden');
+      $('btn-check-call').textContent = t.canCheck ? '过牌' : `跟注 ${t.toCall}`;
+      $('btn-toggle-raise').classList.toggle('hidden', !t.canRaise);
+      $('btn-toggle-raise').textContent = t.currentBet === 0 ? '下注' : '加注';
+
+      $('raise-slider').min = t.minRaiseTo;
+      $('raise-slider').max = t.maxBet;
+      $('raise-slider').step = Math.max(1, state.smallBlind);
+      if (Number($('raise-input').value) < t.minRaiseTo || Number($('raise-input').value) > t.maxBet) {
+        $('raise-slider').value = t.minRaiseTo;
+        $('raise-input').value = t.minRaiseTo;
+      }
+      $('raise-input').min = t.minRaiseTo;
+      $('raise-input').max = t.maxBet;
+    } else {
+      $('bet-controls').classList.add('hidden');
+      $('raise-panel').classList.add('hidden');
+    }
+
+    // Live-refresh open modals
+    if (!$('rebuy-modal').classList.contains('hidden')) renderRebuyModal();
+    if (!$('ledger-modal').classList.contains('hidden')) renderLedgerModal();
+    if (!$('admin-modal').classList.contains('hidden')) renderAdminModal();
+  }
+
+  // ==================== SOCKET LISTENERS ====================
+  socket.on('room_state', (newState) => {
+    state = newState;
+    renderState();
+  });
+
+  socket.on('toast', ({ message, type }) => {
+    showToast(message, type || 'info');
+  });
+
+  socket.on('kicked', ({ message }) => {
+    showToast(message || '你已被移出房间', 'error');
+    clearSession();
+    enterLobbyView();
+  });
+})();

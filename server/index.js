@@ -1,0 +1,365 @@
+const path = require('path');
+const http = require('http');
+const crypto = require('crypto');
+const express = require('express');
+const { Server } = require('socket.io');
+const { PokerRoom } = require('./pokerEngine');
+
+const PORT = process.env.PORT || 3000;
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, {
+  cors: { origin: '*' }
+});
+
+app.use(express.static(path.join(__dirname, '..', 'public')));
+
+// Health check
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, rooms: rooms.size });
+});
+
+const rooms = new Map(); // roomId -> PokerRoom
+const roomTimers = new Map(); // roomId -> { runoutTimer, nextHandTimer }
+
+function generateRoomId() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let id = '';
+  for (let i = 0; i < 6; i++) {
+    id += chars[crypto.randomInt(0, chars.length)];
+  }
+  return rooms.has(id) ? generateRoomId() : id;
+}
+
+function clearRoomTimers(roomId) {
+  const t = roomTimers.get(roomId);
+  if (!t) return;
+  if (t.runoutTimer) clearTimeout(t.runoutTimer);
+  if (t.nextHandTimer) clearTimeout(t.nextHandTimer);
+  roomTimers.set(roomId, {});
+}
+
+function broadcastRoom(room) {
+  for (const player of room.players.values()) {
+    if (player.connected && player.socketId) {
+      io.to(player.socketId).emit('room_state', room.getStateForPlayer(player.id));
+    }
+  }
+}
+
+function scheduleNextHandIfReady(room) {
+  clearRoomTimers(room.id);
+  if (!room.autoDeal || room.paused) return;
+  if (room.getEligiblePlayersForNextHand().length < 2) return;
+
+  const timer = setTimeout(() => {
+    try {
+      if (!rooms.has(room.id)) return;
+      if (room.isHandActive() || room.paused || !room.autoDeal) return;
+      if (room.getEligiblePlayersForNextHand().length < 2) return;
+      const res = room.startHand();
+      broadcastRoom(room);
+      if (res.needsRunout) {
+        runOutBoard(room);
+      }
+    } catch (_) {
+      broadcastRoom(room);
+    }
+  }, 4500);
+
+  const entry = roomTimers.get(room.id) || {};
+  entry.nextHandTimer = timer;
+  roomTimers.set(room.id, entry);
+}
+
+function runOutBoard(room) {
+  clearRoomTimers(room.id);
+  const step = () => {
+    if (!rooms.has(room.id) || !room.isHandActive()) return;
+    const res = room.advanceStreet();
+    broadcastRoom(room);
+    if (res.handEnded) {
+      scheduleNextHandIfReady(room);
+    } else {
+      const entry = roomTimers.get(room.id) || {};
+      entry.runoutTimer = setTimeout(step, 1200);
+      roomTimers.set(room.id, entry);
+    }
+  };
+  const entry = roomTimers.get(room.id) || {};
+  entry.runoutTimer = setTimeout(step, 1100);
+  roomTimers.set(room.id, entry);
+}
+
+io.on('connection', (socket) => {
+  let currentRoomId = null;
+  let currentPlayerId = null;
+
+  function getContext() {
+    if (!currentRoomId || !currentPlayerId) throw new Error('未加入房间');
+    const room = rooms.get(currentRoomId);
+    if (!room) throw new Error('房间不存在');
+    return { room, playerId: currentPlayerId };
+  }
+
+  function safeReply(cb, fn) {
+    try {
+      const result = fn();
+      if (typeof cb === 'function') cb({ ok: true, ...result });
+    } catch (err) {
+      if (typeof cb === 'function') cb({ ok: false, error: err.message || '操作失败' });
+    }
+  }
+
+  socket.on('create_room', (payload = {}, cb) => {
+    safeReply(cb, () => {
+      const roomId = generateRoomId();
+      const room = new PokerRoom({
+        id: roomId,
+        name: (payload.roomName || '朋友德州局').trim().slice(0, 24) || '朋友德州局',
+        password: (payload.password || '').trim(),
+        smallBlind: Number(payload.smallBlind) || 10,
+        bigBlind: Number(payload.bigBlind) || 20,
+        defaultBuyIn: Number(payload.defaultBuyIn) || 1000,
+        requireRebuyApproval: payload.requireRebuyApproval !== false
+      });
+      rooms.set(roomId, room);
+
+      const { player } = room.addPlayer({
+        name: payload.playerName || '房主',
+        socketId: socket.id,
+        token: payload.token,
+        isAdmin: true
+      });
+
+      currentRoomId = roomId;
+      currentPlayerId = player.id;
+      socket.join(roomId);
+      broadcastRoom(room);
+
+      return { roomId, playerId: player.id, token: player.token };
+    });
+  });
+
+  socket.on('join_room', (payload = {}, cb) => {
+    safeReply(cb, () => {
+      const roomId = String(payload.roomId || '').trim().toUpperCase();
+      const room = rooms.get(roomId);
+      if (!room) throw new Error('房间不存在，请检查房间号');
+
+      // Check reconnect first (token bypasses password)
+      const isReconnect = payload.token && room.tokenToPlayerId.has(payload.token);
+      if (!isReconnect && room.password && room.password !== String(payload.password || '').trim()) {
+        throw new Error('房间密码不正确');
+      }
+
+      const { player, reconnected } = room.addPlayer({
+        name: payload.playerName || '玩家',
+        socketId: socket.id,
+        token: payload.token
+      });
+
+      currentRoomId = roomId;
+      currentPlayerId = player.id;
+      socket.join(roomId);
+      broadcastRoom(room);
+
+      return { roomId, playerId: player.id, token: player.token, reconnected };
+    });
+  });
+
+  socket.on('take_seat', ({ seat } = {}, cb) => {
+    safeReply(cb, () => {
+      const { room, playerId } = getContext();
+      room.takeSeat(playerId, Number(seat));
+      broadcastRoom(room);
+      return {};
+    });
+  });
+
+  socket.on('stand_up', (cb) => {
+    safeReply(cb, () => {
+      const { room, playerId } = getContext();
+      room.standUp(playerId);
+      broadcastRoom(room);
+      return {};
+    });
+  });
+
+  socket.on('toggle_sit_out', ({ sitOut } = {}, cb) => {
+    safeReply(cb, () => {
+      const { room, playerId } = getContext();
+      room.toggleSitOut(playerId, sitOut);
+      broadcastRoom(room);
+      return {};
+    });
+  });
+
+  socket.on('start_game', (cb) => {
+    safeReply(cb, () => {
+      const { room, playerId } = getContext();
+      const player = room.players.get(playerId);
+      if (!player || !player.isAdmin) throw new Error('仅管理员可开始牌局');
+      clearRoomTimers(room.id);
+      room.paused = false;
+      const res = room.startHand();
+      broadcastRoom(room);
+      if (res.needsRunout) {
+        runOutBoard(room);
+      }
+      return {};
+    });
+  });
+
+  socket.on('player_action', ({ action, amount } = {}, cb) => {
+    safeReply(cb, () => {
+      const { room, playerId } = getContext();
+      const res = room.handleAction(playerId, action, amount);
+      broadcastRoom(room);
+      if (res.handEnded) {
+        scheduleNextHandIfReady(room);
+      } else if (res.needsRunout) {
+        runOutBoard(room);
+      }
+      return {};
+    });
+  });
+
+  socket.on('request_rebuy', ({ amount, note } = {}, cb) => {
+    safeReply(cb, () => {
+      const { room, playerId } = getContext();
+      const res = room.requestRebuy(playerId, amount, note);
+      broadcastRoom(room);
+      // Notify admins with a toast
+      if (!res.autoApproved) {
+        for (const p of room.players.values()) {
+          if (p.isAdmin && p.connected && p.socketId) {
+            io.to(p.socketId).emit('toast', {
+              type: 'info',
+              message: `${res.request.playerName} 申请补码 +${res.request.amount}`
+            });
+          }
+        }
+      }
+      return res;
+    });
+  });
+
+  socket.on('admin_approve_rebuy', ({ requestId } = {}, cb) => {
+    safeReply(cb, () => {
+      const { room, playerId } = getContext();
+      const res = room.approveRebuy(playerId, requestId);
+      broadcastRoom(room);
+      const target = room.players.get(res.request.playerId);
+      if (target && target.connected && target.socketId) {
+        io.to(target.socketId).emit('toast', {
+          type: 'success',
+          message: res.immediate
+            ? `补码 +${res.request.amount} 已通过并立即到账`
+            : `补码 +${res.request.amount} 已通过，将在本局结束后到账`
+        });
+      }
+      return res;
+    });
+  });
+
+  socket.on('admin_reject_rebuy', ({ requestId } = {}, cb) => {
+    safeReply(cb, () => {
+      const { room, playerId } = getContext();
+      const req = room.rejectRebuy(playerId, requestId);
+      broadcastRoom(room);
+      const target = room.players.get(req.playerId);
+      if (target && target.connected && target.socketId) {
+        io.to(target.socketId).emit('toast', {
+          type: 'warn',
+          message: `你的补码申请（+${req.amount}）已被管理员拒绝`
+        });
+      }
+      return {};
+    });
+  });
+
+  socket.on('admin_adjust_chips', ({ targetPlayerId, delta, note } = {}, cb) => {
+    safeReply(cb, () => {
+      const { room, playerId } = getContext();
+      const res = room.adminAdjustChips(playerId, targetPlayerId, delta, note);
+      broadcastRoom(room);
+      return res;
+    });
+  });
+
+  socket.on('admin_kick', ({ targetPlayerId } = {}, cb) => {
+    safeReply(cb, () => {
+      const { room, playerId } = getContext();
+      const target = room.kickPlayer(playerId, targetPlayerId);
+      if (target && target.socketId) {
+        io.to(target.socketId).emit('kicked', { message: '你已被管理员移出房间' });
+        const targetSocket = io.sockets.sockets.get(target.socketId);
+        if (targetSocket) targetSocket.leave(room.id);
+      }
+      broadcastRoom(room);
+      return {};
+    });
+  });
+
+  socket.on('admin_transfer', ({ targetPlayerId } = {}, cb) => {
+    safeReply(cb, () => {
+      const { room, playerId } = getContext();
+      room.transferAdmin(playerId, targetPlayerId);
+      broadcastRoom(room);
+      return {};
+    });
+  });
+
+  socket.on('admin_update_settings', (settings = {}, cb) => {
+    safeReply(cb, () => {
+      const { room, playerId } = getContext();
+      room.updateSettings(playerId, settings);
+      if (room.paused) {
+        const entry = roomTimers.get(room.id);
+        if (entry && entry.nextHandTimer) {
+          clearTimeout(entry.nextHandTimer);
+          entry.nextHandTimer = null;
+        }
+      }
+      broadcastRoom(room);
+      return {};
+    });
+  });
+
+  socket.on('chat_message', ({ text } = {}, cb) => {
+    safeReply(cb, () => {
+      const { room, playerId } = getContext();
+      const p = room.players.get(playerId);
+      const clean = String(text || '').trim().slice(0, 80);
+      if (!clean) throw new Error('消息不能为空');
+      room.log(`💬 ${p.name}：${clean}`);
+      broadcastRoom(room);
+      return {};
+    });
+  });
+
+  socket.on('disconnect', () => {
+    if (!currentRoomId || !currentPlayerId) return;
+    const room = rooms.get(currentRoomId);
+    if (!room) return;
+    room.markDisconnected(currentPlayerId);
+    broadcastRoom(room);
+  });
+});
+
+// Clean up completely empty inactive rooms every hour
+setInterval(() => {
+  const now = Date.now();
+  for (const [id, room] of rooms.entries()) {
+    const anyConnected = [...room.players.values()].some((p) => p.connected);
+    if (!anyConnected && now - room.createdAt > 6 * 3600 * 1000) {
+      clearRoomTimers(id);
+      rooms.delete(id);
+    }
+  }
+}, 3600 * 1000);
+
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`Texas Hold'em server running at http://localhost:${PORT}`);
+});

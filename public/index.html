@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>朋友局德州扑克</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="toast-container"></div>
+
+  <!-- ==================== LOBBY VIEW ==================== -->
+  <div id="lobby-view" class="view">
+    <div class="lobby-card">
+      <div class="lobby-header">
+        <div class="logo-mark">♠ ♥</div>
+        <h1>朋友局德州扑克</h1>
+        <p class="subtitle">简洁私密 · 服务端发牌 · 补码审批与账本</p>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="create">创建房间</button>
+        <button class="tab-btn" data-tab="join">加入房间</button>
+      </div>
+
+      <!-- Create Room Form -->
+      <form id="create-form" class="form-panel">
+        <div class="field">
+          <label>你的昵称（房主 / 管理员）</label>
+          <input type="text" id="create-name" maxlength="16" placeholder="例如：老王" required />
+        </div>
+        <div class="field">
+          <label>房间名称</label>
+          <input type="text" id="create-room-name" maxlength="24" value="周末朋友德州局" />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>小盲 / 大盲</label>
+            <select id="create-blinds">
+              <option value="5/10">5 / 10</option>
+              <option value="10/20" selected>10 / 20</option>
+              <option value="25/50">25 / 50</option>
+              <option value="50/100">50 / 100</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>默认初始带入</label>
+            <input type="number" id="create-buyin" value="1000" min="100" step="100" />
+          </div>
+        </div>
+        <div class="field">
+          <label>房间密码（可选，留空则无需密码）</label>
+          <input type="text" id="create-password" maxlength="20" placeholder="可不填" />
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="create-approval" checked />
+          <span>玩家补码需管理员审批（推荐，方便记账）</span>
+        </label>
+        <button type="submit" class="btn btn-primary btn-full">创建房间并入座</button>
+      </form>
+
+      <!-- Join Room Form -->
+      <form id="join-form" class="form-panel hidden">
+        <div class="field">
+          <label>房间号</label>
+          <input type="text" id="join-room-id" maxlength="8" placeholder="6位房间号，如 A3K9P2" required style="text-transform: uppercase;" />
+        </div>
+        <div class="field">
+          <label>你的昵称</label>
+          <input type="text" id="join-name" maxlength="16" placeholder="例如：小李" required />
+        </div>
+        <div class="field">
+          <label>房间密码（如房主设置了密码）</label>
+          <input type="text" id="join-password" maxlength="20" placeholder="无密码请留空" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">加入房间</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== GAME VIEW ==================== -->
+  <div id="game-view" class="view hidden">
+    <!-- Top Bar -->
+    <header class="top-bar">
+      <div class="top-left">
+        <span id="hdr-room-name" class="room-title">德州局</span>
+        <button id="btn-copy-invite" class="pill-btn" title="点击复制邀请链接">
+          房间 <strong id="hdr-room-id">------</strong> 📋
+        </button>
+        <span id="hdr-blinds" class="meta-badge">盲注 10/20</span>
+        <span id="hdr-hand" class="meta-badge">第 0 局</span>
+      </div>
+      <div class="top-right">
+        <button id="btn-open-rebuy" class="btn btn-sm btn-accent">补码</button>
+        <button id="btn-open-ledger" class="btn btn-sm btn-ghost">账本</button>
+        <button id="btn-open-admin" class="btn btn-sm btn-gold hidden">
+          管理 <span id="admin-badge" class="badge hidden">0</span>
+        </button>
+        <button id="btn-toggle-log" class="btn btn-sm btn-ghost">记录</button>
+      </div>
+    </header>
+
+    <!-- Main Poker Table -->
+    <main class="table-stage">
+      <div class="poker-table">
+        <!-- Center Felt Area -->
+        <div class="table-center">
+          <div id="pot-display" class="pot-box">底池 0</div>
+          <div id="side-pots-display" class="side-pots hidden"></div>
+          <div id="community-cards" class="community-cards"></div>
+          <div id="status-banner" class="status-banner">等待管理员开始游戏...</div>
+        </div>
+
+        <!-- 9 Seats Container -->
+        <div id="seats-layer" class="seats-layer"></div>
+      </div>
+
+      <!-- Collapsible Log / Chat Drawer -->
+      <aside id="log-drawer" class="log-drawer hidden">
+        <div class="drawer-header">
+          <span>牌局记录与聊天</span>
+          <button id="btn-close-log" class="icon-btn">✕</button>
+        </div>
+        <div id="action-log-list" class="log-list"></div>
+        <form id="chat-form" class="chat-form">
+          <input type="text" id="chat-input" maxlength="80" placeholder="说点什么..." />
+          <button type="submit" class="btn btn-sm btn-primary">发送</button>
+        </form>
+      </aside>
+    </main>
+
+    <!-- Bottom Action Bar -->
+    <footer class="action-bar">
+      <div class="action-bar-info">
+        <span id="my-hand-hint" class="hand-hint"></span>
+        <div class="seat-controls">
+          <button id="btn-sit-out" class="btn btn-xs btn-ghost hidden">下局暂离</button>
+          <button id="btn-stand-up" class="btn btn-xs btn-ghost hidden">离座旁观</button>
+          <button id="btn-admin-start" class="btn btn-sm btn-primary hidden">开始游戏</button>
+        </div>
+      </div>
+
+      <!-- Betting Controls (shown only on my turn) -->
+      <div id="bet-controls" class="bet-controls hidden">
+        <div class="bet-primary-row">
+          <button id="btn-fold" class="btn btn-danger">弃牌</button>
+          <button id="btn-check-call" class="btn btn-primary">过牌</button>
+          <button id="btn-toggle-raise" class="btn btn-gold">加注</button>
+        </div>
+        <div id="raise-panel" class="raise-panel hidden">
+          <div class="quick-bets">
+            <button type="button" class="btn btn-xs btn-ghost" data-quick="min">最小</button>
+            <button type="button" class="btn btn-xs btn-ghost" data-quick="half">1/2池</button>
+            <button type="button" class="btn btn-xs btn-ghost" data-quick="twothirds">2/3池</button>
+            <button type="button" class="btn btn-xs btn-ghost" data-quick="pot">满池</button>
+            <button type="button" class="btn btn-xs btn-danger" data-quick="allin">全下</button>
+          </div>
+          <div class="raise-slider-row">
+            <input type="range" id="raise-slider" min="20" max="1000" step="10" />
+            <input type="number" id="raise-input" class="raise-num" min="20" step="10" />
+            <button id="btn-confirm-raise" class="btn btn-gold">确认加注</button>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==================== REBUY MODAL ==================== -->
+  <div id="rebuy-modal" class="modal hidden">
+    <div class="modal-backdrop" data-close="rebuy-modal"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>申请补码</h3>
+        <button class="icon-btn" data-close="rebuy-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="rebuy-mode-tip" class="tip-text"></p>
+        <div class="quick-amounts">
+          <button type="button" class="btn btn-sm btn-ghost" data-rebuy="500">+500</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-rebuy="1000">+1000</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-rebuy="2000">+2000</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-rebuy="5000">+5000</button>
+        </div>
+        <form id="rebuy-form">
+          <div class="field">
+            <label>补码数量</label>
+            <input type="number" id="rebuy-amount" value="1000" min="10" step="10" required />
+          </div>
+          <div class="field">
+            <label>备注（可选）</label>
+            <input type="text" id="rebuy-note" maxlength="40" placeholder="例如：再冲一手" />
+          </div>
+          <button type="submit" class="btn btn-primary btn-full">提交补码</button>
+        </form>
+        <div id="my-pending-rebuys" class="sub-section hidden">
+          <h4>我的待审批申请</h4>
+          <div id="my-pending-rebuys-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LEDGER MODAL ==================== -->
+  <div id="ledger-modal" class="modal hidden">
+    <div class="modal-backdrop" data-close="ledger-modal"></div>
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h3>筹码账本与结算</h3>
+        <button class="icon-btn" data-close="ledger-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="ledger-actions">
+          <button id="btn-copy-settlement" class="btn btn-sm btn-primary">一键复制微信结算单</button>
+        </div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>玩家</th>
+              <th>总买入</th>
+              <th>当前筹码</th>
+              <th>盈亏</th>
+            </tr>
+          </thead>
+          <tbody id="ledger-summary-body"></tbody>
+        </table>
+
+        <h4 class="section-title">最近带入 / 补码明细</h4>
+        <div id="ledger-history-list" class="history-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ADMIN MODAL ==================== -->
+  <div id="admin-modal" class="modal hidden">
+    <div class="modal-backdrop" data-close="admin-modal"></div>
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h3>管理员控制台</h3>
+        <button class="icon-btn" data-close="admin-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <!-- Pending Rebuy Approvals -->
+        <div class="admin-section">
+          <h4 class="section-title">待审批补码</h4>
+          <div id="admin-rebuy-list" class="admin-list"></div>
+        </div>
+
+        <!-- Game & Room Settings -->
+        <div class="admin-section">
+          <h4 class="section-title">牌局与规则设置</h4>
+          <div class="admin-controls-row">
+            <button id="adm-btn-next-hand" class="btn btn-sm btn-primary">立即开下一局</button>
+            <button id="adm-btn-pause" class="btn btn-sm btn-ghost">本局后暂停</button>
+          </div>
+          <div class="settings-grid">
+            <label class="checkbox-row">
+              <input type="checkbox" id="adm-chk-approval" />
+              <span>补码需管理员审批</span>
+            </label>
+            <label class="checkbox-row">
+              <input type="checkbox" id="adm-chk-autodeal" />
+              <span>结束后自动开下一局</span>
+            </label>
+          </div>
+          <form id="adm-blinds-form" class="inline-form">
+            <label>盲注：</label>
+            <input type="number" id="adm-sb" min="1" placeholder="小盲" />
+            <span>/</span>
+            <input type="number" id="adm-bb" min="2" placeholder="大盲" />
+            <button type="submit" class="btn btn-sm btn-ghost">修改盲注</button>
+          </form>
+        </div>
+
+        <!-- Player Management -->
+        <div class="admin-section">
+          <h4 class="section-title">玩家与筹码管理</h4>
+          <div id="admin-players-list" class="admin-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

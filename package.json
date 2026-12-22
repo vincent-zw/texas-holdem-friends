@@ -1,0 +1,17 @@
+{
+  "name": "texas-holdem-friends",
+  "version": "1.0.0",
+  "description": "轻量朋友局德州扑克线上游戏（支持补码审批、管理员控制、结算账本）",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test test/engine.test.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}
