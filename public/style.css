@@ -254,6 +254,16 @@ input:focus, select:focus {
   padding: 3px 8px;
   border-radius: 6px;
 }
+.conn-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.conn-badge.online { color: #4ade80; }
+.conn-badge.reconnecting { color: #facc15; }
+.conn-badge.offline { color: #f87171; }
 .badge {
   background: var(--danger);
   color: #fff;
@@ -266,11 +276,12 @@ input:focus, select:focus {
 /* ==================== POKER TABLE ==================== */
 .table-stage {
   flex: 1;
+  min-height: 0;
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: 46px 28px 60px;
   overflow: hidden;
 }
 
@@ -388,15 +399,15 @@ input:focus, select:focus {
 }
 
 /* 9 seat positions around oval (percentage of table) */
-.seat[data-pos="0"] { left: 50%; top: 98%; }
-.seat[data-pos="1"] { left: 20%; top: 92%; }
-.seat[data-pos="2"] { left: 3%;  top: 66%; }
-.seat[data-pos="3"] { left: 6%;  top: 28%; }
+.seat[data-pos="0"] { left: 50%; top: 96%; }
+.seat[data-pos="1"] { left: 20%; top: 88%; }
+.seat[data-pos="2"] { left: 3%;  top: 63%; }
+.seat[data-pos="3"] { left: 6%;  top: 26%; }
 .seat[data-pos="4"] { left: 28%; top: 4%;  }
 .seat[data-pos="5"] { left: 72%; top: 4%;  }
-.seat[data-pos="6"] { left: 94%; top: 28%; }
-.seat[data-pos="7"] { left: 97%; top: 66%; }
-.seat[data-pos="8"] { left: 80%; top: 92%; }
+.seat[data-pos="6"] { left: 94%; top: 26%; }
+.seat[data-pos="7"] { left: 97%; top: 63%; }
+.seat[data-pos="8"] { left: 80%; top: 88%; }
 
 .seat-empty {
   background: rgba(15, 23, 42, 0.65);
@@ -745,7 +756,7 @@ input:focus, select:focus {
 /* ==================== MOBILE RESPONSIVE ==================== */
 @media (max-width: 720px) {
   .table-stage {
-    padding: 8px 6px;
+    padding: 36px 10px 54px;
   }
   .poker-table {
     border-radius: 90px;

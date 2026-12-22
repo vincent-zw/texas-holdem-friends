@@ -161,11 +161,16 @@ class PokerRoom {
     return { player, reconnected: false };
   }
 
-  markDisconnected(playerId) {
+  markDisconnected(playerId, socketId = null) {
     const p = this.players.get(playerId);
-    if (!p) return;
+    if (!p) return false;
+    // Ignore stale disconnect events if player already reconnected on a newer socket
+    if (socketId && p.socketId && p.socketId !== socketId) {
+      return false;
+    }
     p.connected = false;
     p.socketId = null;
+    return true;
   }
 
   takeSeat(playerId, seatIndex) {

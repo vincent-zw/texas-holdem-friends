@@ -109,3 +109,24 @@ test('Side pot calculation splits correctly on unequal All-ins', () => {
   const totalChips = p1.chips + p2.chips + p3.chips;
   assert.equal(totalChips, 900);
 });
+
+test('Stale socket disconnect does not wipe a reconnected player socket', () => {
+  const room = new PokerRoom({ id: 'TEST03' });
+  const { player } = room.addPlayer({ name: '老王', socketId: 'sock_old', isAdmin: true });
+  // Player reconnects on a new socket before old socket fires disconnect
+  room.addPlayer({ name: '老王', socketId: 'sock_new', token: player.token });
+  assert.equal(player.socketId, 'sock_new');
+  assert.equal(player.connected, true);
+
+  // Old socket disconnect arrives late -> must be ignored
+  const changed = room.markDisconnected(player.id, 'sock_old');
+  assert.equal(changed, false);
+  assert.equal(player.connected, true);
+  assert.equal(player.socketId, 'sock_new');
+
+  // Actual current socket disconnects -> marks offline
+  const changedNew = room.markDisconnected(player.id, 'sock_new');
+  assert.equal(changedNew, true);
+  assert.equal(player.connected, false);
+  assert.equal(player.socketId, null);
+});

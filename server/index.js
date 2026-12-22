@@ -9,7 +9,10 @@ const PORT = process.env.PORT || 3000;
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
-  cors: { origin: '*' }
+  cors: { origin: '*' },
+  pingInterval: 15000,
+  pingTimeout: 60000,
+  transports: ['websocket', 'polling']
 });
 
 app.use(express.static(path.join(__dirname, '..', 'public')));
@@ -339,12 +342,27 @@ io.on('connection', (socket) => {
     });
   });
 
+  socket.on('sync_state', (cb) => {
+    safeReply(cb, () => {
+      const { room, playerId } = getContext();
+      const player = room.players.get(playerId);
+      if (player) {
+        player.connected = true;
+        player.socketId = socket.id;
+        socket.emit('room_state', room.getStateForPlayer(playerId));
+      }
+      return {};
+    });
+  });
+
   socket.on('disconnect', () => {
     if (!currentRoomId || !currentPlayerId) return;
     const room = rooms.get(currentRoomId);
     if (!room) return;
-    room.markDisconnected(currentPlayerId);
-    broadcastRoom(room);
+    const changed = room.markDisconnected(currentPlayerId, socket.id);
+    if (changed) {
+      broadcastRoom(room);
+    }
   });
 });
 

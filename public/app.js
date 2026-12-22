@@ -1,5 +1,11 @@
 (() => {
-  const socket = io();
+  const socket = io({
+    reconnection: true,
+    reconnectionAttempts: Infinity,
+    reconnectionDelay: 800,
+    reconnectionDelayMax: 4000,
+    timeout: 15000
+  });
   const STORAGE_KEY = 'texas_holdem_session_v1';
 
   const SUIT_SYMBOLS = { s: '♠', h: '♥', d: '♦', c: '♣' };
@@ -7,6 +13,9 @@
 
   let state = null;
   let currentRoomId = null;
+  let activeSession = null; // { roomId, token, name }
+  let isRejoining = false;
+  let hasConnectedOnce = false;
 
   // ==================== DOM HELPERS ====================
   const $ = (id) => document.getElementById(id);
@@ -81,24 +90,86 @@
     document.querySelector('.tab-btn[data-tab="join"]').click();
   }
 
-  // Auto-reconnect if saved session matches current inviteRoom (or no inviteRoom)
-  if (saved && saved.roomId && saved.token && (!inviteRoom || inviteRoom === saved.roomId)) {
+  function setConnStatus(status) {
+    const el = $('conn-status');
+    if (!el) return;
+    el.className = `conn-badge ${status}`;
+    if (status === 'online') el.textContent = '● 在线';
+    else if (status === 'reconnecting') el.textContent = '● 重连中...';
+    else el.textContent = '● 已断开';
+  }
+
+  function rejoinActiveRoom(silent = false) {
+    const session = activeSession || loadSession();
+    if (!session || !session.roomId || !session.token) return;
+    if (isRejoining) return;
+    isRejoining = true;
+
     socket.emit(
       'join_room',
       {
-        roomId: saved.roomId,
-        playerName: saved.name,
-        token: saved.token
+        roomId: session.roomId,
+        playerName: session.name,
+        token: session.token
       },
       (res) => {
+        isRejoining = false;
         if (res && res.ok) {
           currentRoomId = res.roomId;
+          activeSession = { roomId: res.roomId, token: res.token, name: session.name };
+          saveSession(activeSession);
           enterGameView();
-          showToast('已自动重连回房间', 'success');
+          setConnStatus('online');
+          if (!silent) {
+            showToast('已自动重连回房间', 'success');
+          }
+        } else if (res && res.error && res.error.includes('房间不存在')) {
+          clearSession();
+          activeSession = null;
+          enterLobbyView();
+          showToast('原房间已关闭，请重新创建或加入', 'warn');
         }
       }
     );
   }
+
+  // Initial auto-reconnect if saved session matches current inviteRoom (or no inviteRoom)
+  if (saved && saved.roomId && saved.token && (!inviteRoom || inviteRoom === saved.roomId)) {
+    activeSession = saved;
+  }
+
+  // Keep Render free tier awake while in a room (HTTP ping every 4 min)
+  setInterval(() => {
+    if (currentRoomId) {
+      fetch('/api/health').catch(() => {});
+    }
+  }, 4 * 60 * 1000);
+
+  // When returning from WeChat / unlocking phone / regaining network, immediately resync
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    if (!activeSession) return;
+    if (socket.disconnected) {
+      setConnStatus('reconnecting');
+      socket.connect();
+    } else {
+      socket.emit('sync_state', (res) => {
+        if (!res || !res.ok) {
+          rejoinActiveRoom(true);
+        }
+      });
+    }
+  });
+
+  window.addEventListener('online', () => {
+    if (!activeSession) return;
+    setConnStatus('reconnecting');
+    if (socket.disconnected) {
+      socket.connect();
+    } else {
+      rejoinActiveRoom(true);
+    }
+  });
 
   function enterGameView() {
     $('lobby-view').classList.add('hidden');
@@ -139,9 +210,11 @@
           return;
         }
         currentRoomId = res.roomId;
-        saveSession({ roomId: res.roomId, token: res.token, name: playerName });
+        activeSession = { roomId: res.roomId, token: res.token, name: playerName };
+        saveSession(activeSession);
         history.replaceState(null, '', `?room=${res.roomId}`);
         enterGameView();
+        setConnStatus('online');
         showToast(`房间 ${res.roomId} 创建成功，点顶部房间号可复制邀请链接`, 'success');
       }
     );
@@ -161,9 +234,11 @@
         return;
       }
       currentRoomId = res.roomId;
-      saveSession({ roomId: res.roomId, token: res.token, name: playerName });
+      activeSession = { roomId: res.roomId, token: res.token, name: playerName };
+      saveSession(activeSession);
       history.replaceState(null, '', `?room=${res.roomId}`);
       enterGameView();
+      setConnStatus('online');
     });
   });
 
@@ -279,9 +354,19 @@
   });
 
   function sendAction(action, amount) {
+    if (socket.disconnected) {
+      showToast('网络重连中，请稍候...', 'warn');
+      socket.connect();
+      return;
+    }
     socket.emit('player_action', { action, amount }, (res) => {
       if (!res || !res.ok) {
-        showToast(res?.error || '操作失败', 'error');
+        if (res?.error === '未加入房间' && activeSession) {
+          rejoinActiveRoom(true);
+          showToast('正在同步房间状态，请再试一次', 'warn');
+        } else {
+          showToast(res?.error || '操作失败', 'error');
+        }
       } else {
         $('raise-panel').classList.add('hidden');
       }
@@ -746,6 +831,23 @@
   }
 
   // ==================== SOCKET LISTENERS ====================
+  socket.on('connect', () => {
+    setConnStatus('online');
+    if (activeSession) {
+      // Automatically re-bind this new socket to the room without needing page refresh
+      rejoinActiveRoom(!hasConnectedOnce ? false : true);
+    }
+    hasConnectedOnce = true;
+  });
+
+  socket.on('disconnect', () => {
+    setConnStatus('reconnecting');
+  });
+
+  socket.on('connect_error', () => {
+    setConnStatus('reconnecting');
+  });
+
   socket.on('room_state', (newState) => {
     state = newState;
     renderState();
@@ -758,6 +860,7 @@
   socket.on('kicked', ({ message }) => {
     showToast(message || '你已被移出房间', 'error');
     clearSession();
+    activeSession = null;
     enterLobbyView();
   });
 })();
