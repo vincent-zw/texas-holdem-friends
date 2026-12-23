@@ -15,6 +15,7 @@ class PokerRoom {
     defaultBuyIn = 1000,
     requireRebuyApproval = true,
     autoDeal = true,
+    autoDealDelaySec = 5,
     maxSeats = 9
   }) {
     this.id = id;
@@ -26,6 +27,7 @@ class PokerRoom {
     this.defaultBuyIn = Math.max(100, Math.floor(defaultBuyIn));
     this.requireRebuyApproval = Boolean(requireRebuyApproval);
     this.autoDeal = Boolean(autoDeal);
+    this.autoDealDelaySec = Math.min(30, Math.max(2, Math.floor(Number(autoDealDelaySec) || 5)));
     this.paused = false;
     this.maxSeats = maxSeats;
 
@@ -349,7 +351,7 @@ class PokerRoom {
     this.log(`${admin.name} 将管理员权限转让给了 ${target.name}`);
   }
 
-  updateSettings(adminId, { smallBlind, bigBlind, requireRebuyApproval, autoDeal, paused, defaultBuyIn }) {
+  updateSettings(adminId, { smallBlind, bigBlind, requireRebuyApproval, autoDeal, autoDealDelaySec, paused, defaultBuyIn }) {
     const admin = this._requireAdmin(adminId);
     if (typeof requireRebuyApproval === 'boolean') {
       this.requireRebuyApproval = requireRebuyApproval;
@@ -357,6 +359,13 @@ class PokerRoom {
     }
     if (typeof autoDeal === 'boolean') {
       this.autoDeal = autoDeal;
+    }
+    if (autoDealDelaySec !== undefined) {
+      const sec = Math.min(30, Math.max(2, Math.floor(Number(autoDealDelaySec))));
+      if (Number.isFinite(sec)) {
+        this.autoDealDelaySec = sec;
+        this.log(`管理员 ${admin.name} 设置下局自动发牌间隔为 ${sec} 秒`);
+      }
     }
     if (typeof paused === 'boolean') {
       this.paused = paused;
@@ -933,6 +942,7 @@ class PokerRoom {
       defaultBuyIn: this.defaultBuyIn,
       requireRebuyApproval: this.requireRebuyApproval,
       autoDeal: this.autoDeal,
+      autoDealDelaySec: this.autoDealDelaySec,
       paused: this.paused,
       maxSeats: this.maxSeats,
       phase: this.phase,

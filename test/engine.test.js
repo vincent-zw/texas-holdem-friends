@@ -155,4 +155,9 @@ test('Players can voluntarily reveal hole cards after uncontested win', () => {
   assert.equal(winnerInView.holeCards[0].hidden, undefined);
   assert.ok(winnerInView.holeCards[0].code);
   assert.equal(room.getStateForPlayer(winner.id).me.canRevealCards, false);
+
+  // Default autoDealDelaySec is 5s and admin can update it
+  assert.equal(room.autoDealDelaySec, 5);
+  room.updateSettings(p1.id, { autoDealDelaySec: 10 });
+  assert.equal(room.autoDealDelaySec, 10);
 });

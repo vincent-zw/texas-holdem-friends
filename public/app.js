@@ -596,6 +596,14 @@
     });
   });
 
+  $('adm-deal-delay').addEventListener('change', (e) => {
+    const sec = Number(e.target.value);
+    socket.emit('admin_update_settings', { autoDealDelaySec: sec }, (res) => {
+      if (!res?.ok) showToast(res?.error || '设置失败', 'error');
+      else showToast(`已设置下局间隔为 ${sec} 秒`, 'success');
+    });
+  });
+
   $('adm-blinds-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const sb = Number($('adm-sb').value);
@@ -649,6 +657,7 @@
     $('adm-btn-pause').textContent = state.paused ? '恢复自动开局' : '本局后暂停';
     $('adm-chk-approval').checked = state.requireRebuyApproval;
     $('adm-chk-autodeal').checked = state.autoDeal;
+    $('adm-deal-delay').value = String(state.autoDealDelaySec || 5);
     if (document.activeElement !== $('adm-sb')) $('adm-sb').value = state.pendingBlinds?.smallBlind || state.smallBlind;
     if (document.activeElement !== $('adm-bb')) $('adm-bb').value = state.pendingBlinds?.bigBlind || state.bigBlind;
 

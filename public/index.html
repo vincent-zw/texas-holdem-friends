@@ -268,13 +268,24 @@
               <span>结束后自动开下一局</span>
             </label>
           </div>
-          <form id="adm-blinds-form" class="inline-form">
+          <form id="adm-blinds-form" class="inline-form" style="margin-bottom:10px;">
             <label>盲注：</label>
             <input type="number" id="adm-sb" min="1" placeholder="小盲" />
             <span>/</span>
             <input type="number" id="adm-bb" min="2" placeholder="大盲" />
             <button type="submit" class="btn btn-sm btn-ghost">修改盲注</button>
           </form>
+          <div class="inline-form">
+            <label for="adm-deal-delay">下局间隔：</label>
+            <select id="adm-deal-delay" style="width:auto;padding:6px 10px;">
+              <option value="3">3 秒</option>
+              <option value="5" selected>5 秒（默认）</option>
+              <option value="8">8 秒</option>
+              <option value="10">10 秒</option>
+              <option value="15">15 秒</option>
+              <option value="20">20 秒</option>
+            </select>
+          </div>
         </div>
 
         <!-- Player Management -->

@@ -55,6 +55,7 @@ function scheduleNextHandIfReady(room) {
   if (!room.autoDeal || room.paused) return;
   if (room.getEligiblePlayersForNextHand().length < 2) return;
 
+  const delayMs = Math.max(2000, (room.autoDealDelaySec || 5) * 1000);
   const timer = setTimeout(() => {
     try {
       if (!rooms.has(room.id)) return;
@@ -68,7 +69,7 @@ function scheduleNextHandIfReady(room) {
     } catch (_) {
       broadcastRoom(room);
     }
-  }, 4500);
+  }, delayMs);
 
   const entry = roomTimers.get(room.id) || {};
   entry.nextHandTimer = timer;
