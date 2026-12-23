@@ -365,6 +365,45 @@ io.on('connection', (socket) => {
     });
   });
 
+  let lastVoiceAt = 0;
+  socket.on('send_voice', ({ audioBase64, mimeType, durationSec } = {}, cb) => {
+    safeReply(cb, () => {
+      const { room, playerId } = getContext();
+      const sender = room.players.get(playerId);
+      if (!sender) throw new Error('玩家不存在');
+
+      const now = Date.now();
+      if (now - lastVoiceAt < 800) throw new Error('发送太频繁，请稍候');
+      if (typeof audioBase64 !== 'string' || audioBase64.length < 32) {
+        throw new Error('录音数据无效');
+      }
+      if (audioBase64.length > 260000) {
+        throw new Error('语音过长，请控制在 10 秒以内');
+      }
+      const cleanMime = typeof mimeType === 'string' && mimeType.startsWith('audio/')
+        ? mimeType.slice(0, 40)
+        : 'audio/webm';
+      const dur = Math.min(12, Math.max(1, Math.round(Number(durationSec) || 1)));
+
+      lastVoiceAt = now;
+      room.log(`🎙️ ${sender.name} 发了一条语音（${dur}"）`);
+
+      // Relay audio to everyone else in the room (do not store audio in memory)
+      socket.to(room.id).emit('voice_message', {
+        id: `v_${now}_${Math.random().toString(36).slice(2, 6)}`,
+        fromPlayerId: sender.id,
+        fromName: sender.name,
+        audioBase64,
+        mimeType: cleanMime,
+        durationSec: dur,
+        time: now
+      });
+
+      broadcastRoom(room);
+      return { durationSec: dur };
+    });
+  });
+
   socket.on('chat_message', ({ text } = {}, cb) => {
     safeReply(cb, () => {
       const { room, playerId } = getContext();
