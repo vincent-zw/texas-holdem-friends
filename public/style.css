@@ -215,6 +215,7 @@ input:focus, select:focus {
 #game-view {
   position: fixed;
   inset: 0;
+  height: 100vh;
   height: 100dvh;
   width: 100%;
   display: flex;
@@ -686,8 +687,13 @@ input:focus, select:focus {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-shrink: 0;
+  flex-shrink: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+.seat-controls::-webkit-scrollbar { display: none; }
+.seat-controls .btn { white-space: nowrap; flex-shrink: 0; }
 
 .bet-slot {
   height: 48px;
