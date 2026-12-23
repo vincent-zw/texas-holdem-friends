@@ -363,10 +363,10 @@ input:focus, select:focus {
 
 /* ==================== CARDS ==================== */
 .card {
-  width: 50px;
-  height: 70px;
+  width: 54px;
+  height: 76px;
   background: #ffffff;
-  color: #111827;
+  color: #0f172a;
   border-radius: 7px;
   display: flex;
   flex-direction: column;
@@ -376,18 +376,25 @@ input:focus, select:focus {
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.38);
   user-select: none;
   position: relative;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #cbd5e1;
+  gap: 1px;
 }
-.card.red { color: #dc2626; }
-.card .rank { font-size: 17px; line-height: 1; }
-.card .suit { font-size: 18px; line-height: 1.1; }
+.card.red { color: #e11d48; }
+.card .rank { font-size: 19px; line-height: 0.95; }
+.card .suit { font-size: 26px; line-height: 0.95; }
 .card.sm {
-  width: 34px;
-  height: 48px;
-  border-radius: 5px;
+  width: 38px;
+  height: 54px;
+  border-radius: 6px;
 }
-.card.sm .rank { font-size: 12px; }
-.card.sm .suit { font-size: 13px; }
+.card.sm .rank { font-size: 14px; line-height: 0.95; }
+.card.sm .suit { font-size: 20px; line-height: 0.95; }
+.seat-card.is-me .card.sm {
+  width: 44px;
+  height: 62px;
+}
+.seat-card.is-me .card.sm .rank { font-size: 17px; }
+.seat-card.is-me .card.sm .suit { font-size: 24px; }
 .card.back {
   background: linear-gradient(135deg, #1e3a8a 0%, #172554 100%);
   border: 2px solid #93c5fd;
@@ -914,13 +921,16 @@ input:focus, select:focus {
   .seat-pending { font-size: 11px; }
   .seat-action-tag { font-size: 12px; padding: 2px 6px; }
   .seat-bet-pill { font-size: 12px; padding: 2px 7px; }
-  .card { width: 44px; height: 62px; }
-  .card .rank { font-size: 16px; }
-  .card .suit { font-size: 16px; }
-  .card.sm { width: 31px; height: 44px; }
-  .card.sm .rank { font-size: 12px; }
-  .card.sm .suit { font-size: 12px; }
-  .community-cards { gap: 5px; min-height: 64px; }
+  .card { width: 48px; height: 68px; }
+  .card .rank { font-size: 18px; }
+  .card .suit { font-size: 25px; }
+  .card.sm { width: 36px; height: 52px; }
+  .card.sm .rank { font-size: 15px; }
+  .card.sm .suit { font-size: 22px; }
+  .seat-card.is-me .card.sm { width: 42px; height: 60px; }
+  .seat-card.is-me .card.sm .rank { font-size: 17px; }
+  .seat-card.is-me .card.sm .suit { font-size: 24px; }
+  .community-cards { gap: 4px; min-height: 70px; }
   .pot-box { font-size: 15px; padding: 5px 14px; }
   .status-banner { font-size: 13px; padding: 5px 10px; }
   .hand-hint { font-size: 14px; }
