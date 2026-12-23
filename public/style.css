@@ -221,46 +221,65 @@ input:focus, select:focus {
 .top-bar {
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-  padding: 8px 14px;
+  padding: 6px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.top-left, .top-right {
-  display: flex;
-  align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
+.top-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
+}
+.top-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
 .room-title {
   font-weight: 700;
-  font-size: 15px;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 110px;
 }
 .pill-btn {
   background: #0b111e;
   border: 1px solid var(--border);
   color: var(--text);
   border-radius: 999px;
-  padding: 4px 10px;
+  padding: 3px 8px;
   font-size: 12px;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .pill-btn:hover { border-color: var(--accent); }
 .meta-badge {
   font-size: 12px;
   color: var(--muted);
   background: rgba(255, 255, 255, 0.04);
-  padding: 3px 8px;
+  padding: 2px 6px;
   border-radius: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .conn-badge {
   font-size: 11px;
   font-weight: 600;
-  padding: 3px 8px;
+  padding: 2px 6px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.05);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .conn-badge.online { color: #4ade80; }
 .conn-badge.reconnecting { color: #facc15; }
@@ -847,11 +866,35 @@ input:focus, select:focus {
 /* ==================== MOBILE RESPONSIVE ==================== */
 @media (max-width: 720px) {
   .top-bar {
-    padding: 8px 10px;
+    padding: 5px 8px;
+    gap: 5px;
+  }
+  .top-left {
+    width: 100%;
+    gap: 4px;
+    justify-content: space-between;
+  }
+  .top-right {
+    width: 100%;
     gap: 6px;
   }
-  .room-title { font-size: 15px; }
-  .pill-btn, .meta-badge, .conn-badge { font-size: 12px; }
+  .top-right .btn-sm {
+    flex: 1;
+    padding: 5px 6px;
+    font-size: 13px;
+  }
+  .room-title {
+    font-size: 13px;
+    max-width: 78px;
+  }
+  .pill-btn {
+    font-size: 11px;
+    padding: 2px 6px;
+  }
+  .meta-badge, .conn-badge {
+    font-size: 11px;
+    padding: 2px 5px;
+  }
   .table-stage {
     padding: 38px 8px 54px;
   }

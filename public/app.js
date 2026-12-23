@@ -739,10 +739,10 @@
     $('hdr-room-name').textContent = state.name;
     $('hdr-room-id').textContent = state.roomId;
     const blindTxt = state.pendingBlinds
-      ? `盲注 ${state.smallBlind}/${state.bigBlind} (下局 ${state.pendingBlinds.smallBlind}/${state.pendingBlinds.bigBlind})`
-      : `盲注 ${state.smallBlind}/${state.bigBlind}`;
+      ? `${state.smallBlind}/${state.bigBlind}→${state.pendingBlinds.smallBlind}/${state.pendingBlinds.bigBlind}`
+      : `${state.smallBlind}/${state.bigBlind}`;
     $('hdr-blinds').textContent = blindTxt;
-    $('hdr-hand').textContent = `第 ${state.handNumber} 局`;
+    $('hdr-hand').textContent = `#${state.handNumber}`;
 
     // Admin button & badge
     const isAdmin = Boolean(state.me?.isAdmin);
