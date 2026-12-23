@@ -137,6 +137,7 @@ class PokerRoom {
       folded: false,
       allIn: false,
       holeCards: [],
+      revealedCards: false,
       currentBet: 0,
       totalBetThisHand: 0,
       hasActedThisRound: false,
@@ -428,6 +429,7 @@ class PokerRoom {
     // Reset per-hand player fields
     for (const p of this.players.values()) {
       p.holeCards = [];
+      p.revealedCards = false;
       p.folded = !this.handParticipants.has(p.id);
       p.allIn = false;
       p.currentBet = 0;
@@ -831,6 +833,18 @@ class PokerRoom {
     }
   }
 
+  revealHoleCards(playerId) {
+    const p = this.players.get(playerId);
+    if (!p) throw new Error('玩家不存在');
+    if (this.phase !== 'showdown') throw new Error('仅可在牌局结束时亮牌');
+    if (!p.holeCards || p.holeCards.length !== 2) throw new Error('本局没有可展示的底牌');
+    if (p.revealedCards) return p;
+    p.revealedCards = true;
+    p.lastAction = '已亮牌';
+    this.log(`🃏 ${p.name} 选择亮牌：${p.holeCards.map((c) => c.code).join(' ')}`);
+    return p;
+  }
+
   getTotalPot() {
     return this._activeHandPlayers().reduce((sum, p) => sum + p.totalBetThisHand, 0);
   }
@@ -857,9 +871,8 @@ class PokerRoom {
     const showAllCards = this.phase === 'showdown' && this._nonFoldedPlayers().length > 1;
 
     const playersList = [...this.players.values()].map((p) => {
-      const canSeeCards =
-        p.id === viewerId ||
-        (showAllCards && this.handParticipants.has(p.id) && !p.folded);
+      const autoShownAtShowdown = showAllCards && this.handParticipants.has(p.id) && !p.folded;
+      const canSeeCards = p.id === viewerId || p.revealedCards || autoShownAtShowdown;
 
       let handName = '';
       if (canSeeCards && p.holeCards.length === 2 && this.communityCards.length >= 3) {
@@ -884,6 +897,7 @@ class PokerRoom {
         totalBetThisHand: p.totalBetThisHand,
         lastAction: p.lastAction,
         inHand: this.handParticipants.has(p.id),
+        revealedCards: p.revealedCards,
         holeCards: canSeeCards ? p.holeCards : p.holeCards.map(() => ({ hidden: true })),
         handName
       };
@@ -946,7 +960,12 @@ class PokerRoom {
             isAdmin: viewer.isAdmin,
             sittingOut: viewer.sittingOut,
             chips: viewer.chips,
-            pendingRebuy: viewer.pendingRebuy
+            pendingRebuy: viewer.pendingRebuy,
+            canRevealCards:
+              this.phase === 'showdown' &&
+              viewer.holeCards.length === 2 &&
+              !viewer.revealedCards &&
+              !(showAllCards && this.handParticipants.has(viewer.id) && !viewer.folded)
           }
         : null,
       myTurn

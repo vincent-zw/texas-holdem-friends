@@ -130,3 +130,29 @@ test('Stale socket disconnect does not wipe a reconnected player socket', () => 
   assert.equal(player.connected, false);
   assert.equal(player.socketId, null);
 });
+
+test('Players can voluntarily reveal hole cards after uncontested win', () => {
+  const room = new PokerRoom({ id: 'TEST04' });
+  const { player: p1 } = room.addPlayer({ name: '老王', socketId: 's1', isAdmin: true });
+  const { player: p2 } = room.addPlayer({ name: '小李', socketId: 's2' });
+
+  room.startHand();
+  const actor = room.getPlayerBySeat(room.turnSeat);
+  const winner = actor.id === p1.id ? p2 : p1;
+  room.handleAction(actor.id, 'fold');
+
+  assert.equal(room.phase, 'showdown');
+  // Before revealing, loser cannot see winner's hole cards
+  let viewForLoser = room.getStateForPlayer(actor.id);
+  let winnerInView = viewForLoser.players.find((p) => p.id === winner.id);
+  assert.equal(winnerInView.holeCards[0].hidden, true);
+  assert.equal(room.getStateForPlayer(winner.id).me.canRevealCards, true);
+
+  // Winner voluntarily reveals cards
+  room.revealHoleCards(winner.id);
+  viewForLoser = room.getStateForPlayer(actor.id);
+  winnerInView = viewForLoser.players.find((p) => p.id === winner.id);
+  assert.equal(winnerInView.holeCards[0].hidden, undefined);
+  assert.ok(winnerInView.holeCards[0].code);
+  assert.equal(room.getStateForPlayer(winner.id).me.canRevealCards, false);
+});

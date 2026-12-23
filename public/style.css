@@ -54,8 +54,9 @@ body {
 .btn:active { transform: scale(0.98); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn-full { width: 100%; }
-.btn-sm { padding: 6px 12px; font-size: 13px; }
-.btn-xs { padding: 4px 9px; font-size: 12px; border-radius: 6px; }
+.btn-sm { padding: 7px 12px; font-size: 13px; }
+.btn-lg { padding: 12px 16px; font-size: 16px; min-height: 46px; }
+.btn-xs { padding: 5px 10px; font-size: 13px; border-radius: 6px; }
 
 .btn-primary { background: var(--primary); color: #052e16; }
 .btn-primary:hover { background: var(--primary-hover); color: #fff; }
@@ -287,12 +288,12 @@ input:focus, select:focus {
 
 .poker-table {
   position: relative;
-  width: min(960px, 100%);
-  height: min(560px, 100%);
-  border-radius: 200px;
+  width: min(860px, 100%);
+  height: min(440px, 92%);
+  border-radius: 170px;
   background: radial-gradient(ellipse at center, var(--felt-light) 0%, var(--felt-dark) 75%);
-  border: 12px solid var(--rim);
-  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.45), 0 18px 50px rgba(0, 0, 0, 0.5);
+  border: 10px solid var(--rim);
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.45), 0 16px 42px rgba(0, 0, 0, 0.5);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -432,7 +433,45 @@ input:focus, select:focus {
   padding: 6px 8px;
   text-align: center;
   position: relative;
+  cursor: pointer;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+  transition: transform 0.12s, border-color 0.15s;
+}
+.seat-card:active {
+  transform: scale(0.97);
+}
+.seat-bubble {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fef9c3;
+  color: #1c1917;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 6px 10px;
+  border-radius: 12px;
+  white-space: nowrap;
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  z-index: 30;
+  pointer-events: none;
+  animation: bubblePop 0.2s ease;
+}
+.seat-bubble::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: #fef9c3;
+}
+@keyframes bubblePop {
+  from { opacity: 0; transform: translate(-50%, 6px) scale(0.92); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
 }
 .seat-card.is-me {
   border-color: var(--accent);
@@ -596,30 +635,82 @@ input:focus, select:focus {
   width: 100%;
   background: #0b111e;
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 10px;
+  border-radius: 12px;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 .quick-bets {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
   gap: 6px;
-  flex-wrap: wrap;
-  justify-content: center;
 }
-.raise-slider-row {
+.quick-bets .btn {
+  padding: 8px 4px;
+  font-size: 13px;
+  min-height: 38px;
+}
+.raise-stepper-row {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.raise-slider-row input[type="range"] {
-  flex: 1;
+.step-btn {
+  width: 42px;
+  min-height: 42px;
+  font-size: 18px;
+  padding: 0;
+  flex-shrink: 0;
 }
 .raise-num {
-  width: 90px !important;
+  width: 96px !important;
+  min-height: 42px;
   padding: 6px 8px !important;
   text-align: center;
+  font-size: 16px !important;
+  font-weight: 700;
+}
+.confirm-raise-btn {
+  flex: 1;
+  min-height: 42px;
+  font-size: 15px;
+}
+.raise-slider-row {
+  display: flex;
+  align-items: center;
+  padding: 4px 0;
+}
+.raise-slider-row input[type="range"] {
+  width: 100%;
+  height: 28px;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+
+.emote-modal-card {
+  max-width: 400px;
+}
+.emote-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.emote-btn {
+  background: #0b111e;
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 11px 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 0.15s, background 0.15s;
+}
+.emote-btn:hover, .emote-btn:active {
+  border-color: var(--gold);
+  background: var(--surface-2);
 }
 
 /* ==================== MODALS ==================== */
@@ -755,33 +846,44 @@ input:focus, select:focus {
 
 /* ==================== MOBILE RESPONSIVE ==================== */
 @media (max-width: 720px) {
+  .top-bar {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  .room-title { font-size: 15px; }
+  .pill-btn, .meta-badge, .conn-badge { font-size: 12px; }
   .table-stage {
-    padding: 36px 10px 54px;
+    padding: 38px 8px 54px;
   }
   .poker-table {
-    border-radius: 90px;
-    border-width: 8px;
-    height: 100%;
+    border-radius: 82px;
+    border-width: 7px;
+    height: min(390px, 92%);
   }
   .seat {
-    width: 96px;
+    width: 108px;
   }
   .seat-card {
-    padding: 4px 5px;
+    padding: 5px 6px;
   }
-  .seat-name { font-size: 11px; }
-  .seat-chips { font-size: 11px; }
-  .card { width: 38px; height: 54px; }
-  .card .rank { font-size: 14px; }
-  .card .suit { font-size: 14px; }
-  .card.sm { width: 26px; height: 37px; }
-  .card.sm .rank { font-size: 10px; }
-  .card.sm .suit { font-size: 10px; }
-  .community-cards { gap: 4px; min-height: 56px; }
-  .pot-box { font-size: 13px; padding: 4px 12px; }
-  .status-banner { font-size: 11px; padding: 4px 8px; }
-  .seat[data-pos="2"] { left: 10%; top: 66%; }
-  .seat[data-pos="3"] { left: 12%; top: 28%; }
-  .seat[data-pos="6"] { left: 88%; top: 28%; }
-  .seat[data-pos="7"] { left: 90%; top: 66%; }
+  .seat-name { font-size: 13px; }
+  .seat-chips { font-size: 14px; }
+  .seat-pending { font-size: 11px; }
+  .seat-action-tag { font-size: 12px; padding: 2px 6px; }
+  .seat-bet-pill { font-size: 12px; padding: 2px 7px; }
+  .card { width: 44px; height: 62px; }
+  .card .rank { font-size: 16px; }
+  .card .suit { font-size: 16px; }
+  .card.sm { width: 31px; height: 44px; }
+  .card.sm .rank { font-size: 12px; }
+  .card.sm .suit { font-size: 12px; }
+  .community-cards { gap: 5px; min-height: 64px; }
+  .pot-box { font-size: 15px; padding: 5px 14px; }
+  .status-banner { font-size: 13px; padding: 5px 10px; }
+  .hand-hint { font-size: 14px; }
+  .action-bar { padding: 10px 10px 14px; }
+  .seat[data-pos="2"] { left: 11%; top: 64%; }
+  .seat[data-pos="3"] { left: 13%; top: 24%; }
+  .seat[data-pos="6"] { left: 87%; top: 24%; }
+  .seat[data-pos="7"] { left: 89%; top: 64%; }
 }

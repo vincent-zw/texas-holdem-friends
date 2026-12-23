@@ -135,6 +135,7 @@
       <div class="action-bar-info">
         <span id="my-hand-hint" class="hand-hint"></span>
         <div class="seat-controls">
+          <button id="btn-reveal-cards" class="btn btn-sm btn-gold hidden">🃏 亮牌</button>
           <button id="btn-sit-out" class="btn btn-xs btn-ghost hidden">下局暂离</button>
           <button id="btn-stand-up" class="btn btn-xs btn-ghost hidden">离座旁观</button>
           <button id="btn-admin-start" class="btn btn-sm btn-primary hidden">开始游戏</button>
@@ -144,22 +145,26 @@
       <!-- Betting Controls (shown only on my turn) -->
       <div id="bet-controls" class="bet-controls hidden">
         <div class="bet-primary-row">
-          <button id="btn-fold" class="btn btn-danger">弃牌</button>
-          <button id="btn-check-call" class="btn btn-primary">过牌</button>
-          <button id="btn-toggle-raise" class="btn btn-gold">加注</button>
+          <button id="btn-fold" class="btn btn-lg btn-danger">弃牌</button>
+          <button id="btn-check-call" class="btn btn-lg btn-primary">过牌</button>
+          <button id="btn-toggle-raise" class="btn btn-lg btn-gold">加注</button>
         </div>
         <div id="raise-panel" class="raise-panel hidden">
           <div class="quick-bets">
-            <button type="button" class="btn btn-xs btn-ghost" data-quick="min">最小</button>
-            <button type="button" class="btn btn-xs btn-ghost" data-quick="half">1/2池</button>
-            <button type="button" class="btn btn-xs btn-ghost" data-quick="twothirds">2/3池</button>
-            <button type="button" class="btn btn-xs btn-ghost" data-quick="pot">满池</button>
-            <button type="button" class="btn btn-xs btn-danger" data-quick="allin">全下</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-quick="min">最小</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-quick="half">1/2池</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-quick="twothirds">2/3池</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-quick="pot">满池</button>
+            <button type="button" class="btn btn-sm btn-danger" data-quick="allin">全下</button>
+          </div>
+          <div class="raise-stepper-row">
+            <button type="button" id="btn-raise-minus" class="btn btn-sm btn-ghost step-btn">－</button>
+            <input type="number" id="raise-input" class="raise-num" min="20" step="10" />
+            <button type="button" id="btn-raise-plus" class="btn btn-sm btn-ghost step-btn">＋</button>
+            <button id="btn-confirm-raise" class="btn btn-gold confirm-raise-btn">确认加注</button>
           </div>
           <div class="raise-slider-row">
             <input type="range" id="raise-slider" min="20" max="1000" step="10" />
-            <input type="number" id="raise-input" class="raise-num" min="20" step="10" />
-            <button id="btn-confirm-raise" class="btn btn-gold">确认加注</button>
           </div>
         </div>
       </div>
@@ -277,6 +282,24 @@
           <h4 class="section-title">玩家与筹码管理</h4>
           <div id="admin-players-list" class="admin-list"></div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== EMOTE / QUICK PHRASE MODAL ==================== -->
+  <div id="emote-modal" class="modal hidden">
+    <div class="modal-backdrop" data-close="emote-modal"></div>
+    <div class="modal-card emote-modal-card">
+      <div class="modal-header">
+        <h3 id="emote-modal-title">发常用语</h3>
+        <button class="icon-btn" data-close="emote-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="emote-phrase-grid" class="emote-grid"></div>
+        <form id="emote-custom-form" class="chat-form" style="padding:12px 0 0;border-top:1px solid var(--border);margin-top:12px;">
+          <input type="text" id="emote-custom-input" maxlength="40" placeholder="也可以自定义喊话..." />
+          <button type="submit" class="btn btn-sm btn-primary">发送</button>
+        </form>
       </div>
     </div>
   </div>

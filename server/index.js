@@ -330,6 +330,40 @@ io.on('connection', (socket) => {
     });
   });
 
+  socket.on('reveal_cards', (cb) => {
+    safeReply(cb, () => {
+      const { room, playerId } = getContext();
+      room.revealHoleCards(playerId);
+      broadcastRoom(room);
+      return {};
+    });
+  });
+
+  socket.on('send_emote', ({ targetPlayerId, text } = {}, cb) => {
+    safeReply(cb, () => {
+      const { room, playerId } = getContext();
+      const sender = room.players.get(playerId);
+      if (!sender) throw new Error('玩家不存在');
+      const clean = String(text || '').trim().slice(0, 40);
+      if (!clean) throw new Error('内容不能为空');
+
+      const target = targetPlayerId && targetPlayerId !== playerId ? room.players.get(targetPlayerId) : null;
+      const display = target ? `@${target.name} ${clean}` : clean;
+      room.log(`💬 ${sender.name}：${display}`);
+
+      io.to(room.id).emit('seat_bubble', {
+        fromPlayerId: sender.id,
+        fromName: sender.name,
+        targetPlayerId: target ? target.id : null,
+        targetName: target ? target.name : null,
+        text: display,
+        time: Date.now()
+      });
+      broadcastRoom(room);
+      return {};
+    });
+  });
+
   socket.on('chat_message', ({ text } = {}, cb) => {
     safeReply(cb, () => {
       const { room, playerId } = getContext();

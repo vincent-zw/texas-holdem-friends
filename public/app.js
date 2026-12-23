@@ -11,11 +11,35 @@
   const SUIT_SYMBOLS = { s: '♠', h: '♥', d: '♦', c: '♣' };
   const RED_SUITS = new Set(['h', 'd']);
 
+  const OTHER_PHRASES = [
+    '你是不是炸鸡？🐔',
+    '快点啊，等花都谢了',
+    '这手牌有点东西',
+    '给个面子，过牌吧',
+    '敢不敢 All-in？',
+    '这都能河杀？！',
+    '老板大气，谢谢筹码',
+    '我信你个鬼 😂'
+  ];
+
+  const SELF_PHRASES = [
+    '纯纯偷鸡成功 😎',
+    '手气太背了…',
+    '这把稳了！',
+    '我先想想，别催',
+    '别逼我 All-in',
+    '这牌怎么玩啊',
+    '补码继续干！',
+    '溜了溜了 🏃'
+  ];
+
   let state = null;
   let currentRoomId = null;
   let activeSession = null; // { roomId, token, name }
   let isRejoining = false;
   let hasConnectedOnce = false;
+  let emoteTargetId = null;
+  const activeBubbles = new Map(); // playerId -> { text, timer }
 
   // ==================== DOM HELPERS ====================
   const $ = (id) => document.getElementById(id);
@@ -307,7 +331,60 @@
     });
   });
 
+  $('btn-reveal-cards').addEventListener('click', () => {
+    socket.emit('reveal_cards', (res) => {
+      if (!res?.ok) showToast(res?.error || '亮牌失败', 'error');
+      else showToast('已亮出底牌', 'success');
+    });
+  });
+
+  // ==================== EMOTE / QUICK PHRASE MODAL ====================
+  function openEmoteModal(player) {
+    if (!state || !state.me) return;
+    emoteTargetId = player.id;
+    const isSelf = player.id === state.me.id;
+    $('emote-modal-title').textContent = isSelf ? '发自言自语常用语' : `向 ${player.name} 喊话`;
+    const phrases = isSelf ? SELF_PHRASES : OTHER_PHRASES;
+    $('emote-phrase-grid').innerHTML = phrases
+      .map((txt) => `<button type="button" class="emote-btn" data-phrase="${escapeHtml(txt)}">${escapeHtml(txt)}</button>`)
+      .join('');
+    $('emote-phrase-grid').querySelectorAll('[data-phrase]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sendEmote(btn.dataset.phrase);
+      });
+    });
+    $('emote-custom-input').value = '';
+    openModal('emote-modal');
+  }
+
+  function sendEmote(text) {
+    const clean = String(text || '').trim();
+    if (!clean) return;
+    socket.emit('send_emote', { targetPlayerId: emoteTargetId, text: clean }, (res) => {
+      if (!res?.ok) showToast(res?.error || '发送失败', 'error');
+      else closeModal('emote-modal');
+    });
+  }
+
+  $('emote-custom-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    sendEmote($('emote-custom-input').value);
+  });
+
   // ==================== BETTING CONTROLS ====================
+  function syncRaiseValue(rawVal) {
+    if (!state || !state.myTurn) return;
+    const t = state.myTurn;
+    const clamped = Math.max(t.minRaiseTo, Math.min(t.maxBet, Math.round(Number(rawVal) || t.minRaiseTo)));
+    $('raise-slider').value = clamped;
+    $('raise-input').value = clamped;
+    if (clamped >= t.maxBet) {
+      $('btn-confirm-raise').textContent = `确认全下 ${clamped}`;
+    } else {
+      $('btn-confirm-raise').textContent = t.currentBet === 0 ? `下注 ${clamped}` : `加注至 ${clamped}`;
+    }
+  }
+
   $('btn-fold').addEventListener('click', () => sendAction('fold'));
 
   $('btn-check-call').addEventListener('click', () => {
@@ -317,14 +394,29 @@
 
   $('btn-toggle-raise').addEventListener('click', () => {
     $('raise-panel').classList.toggle('hidden');
+    if (!$('raise-panel').classList.contains('hidden')) {
+      syncRaiseValue($('raise-input').value);
+    }
   });
 
   $('raise-slider').addEventListener('input', () => {
-    $('raise-input').value = $('raise-slider').value;
+    syncRaiseValue($('raise-slider').value);
   });
 
   $('raise-input').addEventListener('input', () => {
-    $('raise-slider').value = $('raise-input').value;
+    syncRaiseValue($('raise-input').value);
+  });
+
+  $('btn-raise-minus').addEventListener('click', () => {
+    if (!state || !state.myTurn) return;
+    const step = Math.max(1, state.bigBlind || 20);
+    syncRaiseValue(Number($('raise-input').value) - step);
+  });
+
+  $('btn-raise-plus').addEventListener('click', () => {
+    if (!state || !state.myTurn) return;
+    const step = Math.max(1, state.bigBlind || 20);
+    syncRaiseValue(Number($('raise-input').value) + step);
   });
 
   document.querySelectorAll('[data-quick]').forEach((btn) => {
@@ -342,9 +434,7 @@
         sendAction('allin');
         return;
       }
-      target = Math.min(t.maxBet, target);
-      $('raise-slider').value = target;
-      $('raise-input').value = target;
+      syncRaiseValue(target);
     });
   });
 
@@ -755,9 +845,13 @@
         else if (p.chips === 0 && !p.inHand) subTag = '筹码不足·请补码';
         else if (p.handName && state.phase === 'showdown' && !p.folded) subTag = p.handName;
 
+        const bubble = activeBubbles.get(p.id);
+        const bubbleHtml = bubble ? `<div class="seat-bubble">${escapeHtml(bubble.text)}</div>` : '';
+
         seatsHtml.push(
           `<div class="seat" data-pos="${visualPos}">
-            <div class="${cls}">
+            <div class="${cls}" data-player-id="${p.id}" title="点击发送常用语">
+              ${bubbleHtml}
               ${roleChip}
               ${betPill}
               <div class="seat-cards-row">${cardsHtml}</div>
@@ -780,6 +874,13 @@
       });
     });
 
+    $('seats-layer').querySelectorAll('[data-player-id]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const target = state.players.find((pl) => pl.id === el.dataset.playerId);
+        if (target) openEmoteModal(target);
+      });
+    });
+
     // Action log
     $('action-log-list').innerHTML = (state.actionLog || [])
       .map((l) => `<div>${escapeHtml(l.message)}</div>`)
@@ -798,6 +899,9 @@
       $('btn-sit-out').textContent = state.me.sittingOut ? '回到牌桌' : '下局暂离';
     }
 
+    const canReveal = Boolean(state.me?.canRevealCards);
+    $('btn-reveal-cards').classList.toggle('hidden', !canReveal);
+
     const canStart = isAdmin && (state.phase === 'waiting' || state.phase === 'showdown');
     $('btn-admin-start').classList.toggle('hidden', !canStart);
     $('btn-admin-start').textContent = state.handNumber === 0 ? '开始游戏' : '开始下一局';
@@ -813,12 +917,10 @@
       $('raise-slider').min = t.minRaiseTo;
       $('raise-slider').max = t.maxBet;
       $('raise-slider').step = Math.max(1, state.smallBlind);
-      if (Number($('raise-input').value) < t.minRaiseTo || Number($('raise-input').value) > t.maxBet) {
-        $('raise-slider').value = t.minRaiseTo;
-        $('raise-input').value = t.minRaiseTo;
-      }
       $('raise-input').min = t.minRaiseTo;
       $('raise-input').max = t.maxBet;
+      const curVal = Number($('raise-input').value);
+      syncRaiseValue(curVal < t.minRaiseTo || curVal > t.maxBet ? t.minRaiseTo : curVal);
     } else {
       $('bet-controls').classList.add('hidden');
       $('raise-panel').classList.add('hidden');
@@ -846,6 +948,18 @@
 
   socket.on('connect_error', () => {
     setConnStatus('reconnecting');
+  });
+
+  socket.on('seat_bubble', ({ fromPlayerId, text }) => {
+    if (!fromPlayerId || !text) return;
+    const prev = activeBubbles.get(fromPlayerId);
+    if (prev && prev.timer) clearTimeout(prev.timer);
+    const timer = setTimeout(() => {
+      activeBubbles.delete(fromPlayerId);
+      renderState();
+    }, 4500);
+    activeBubbles.set(fromPlayerId, { text, timer });
+    renderState();
   });
 
   socket.on('room_state', (newState) => {
