@@ -1175,9 +1175,10 @@
     $('btn-admin-start').classList.toggle('hidden', !canStart);
     $('btn-admin-start').textContent = state.handNumber === 0 ? '开始游戏' : '开始下一局';
 
-    // Betting controls
+    // Betting controls (fixed-height slot so table never shifts)
     const t = state.myTurn;
     if (t) {
+      $('bet-wait-hint').classList.add('hidden');
       $('bet-controls').classList.remove('hidden');
       $('btn-check-call').textContent = t.canCheck ? '过牌' : `跟注 ${t.toCall}`;
       $('btn-toggle-raise').classList.toggle('hidden', !t.canRaise);
@@ -1193,6 +1194,13 @@
     } else {
       $('bet-controls').classList.add('hidden');
       $('raise-panel').classList.add('hidden');
+      $('bet-wait-hint').classList.remove('hidden');
+      const activeP = state.players.find((p) => p.seat === state.turnSeat);
+      $('bet-wait-hint').textContent = activeP
+        ? `等待 ${activeP.name} 行动...`
+        : state.phase === 'showdown'
+          ? '本局已结算，准备下一局...'
+          : '等待开局...';
     }
 
     // Live-refresh open modals

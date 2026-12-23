@@ -15,7 +15,13 @@ const io = new Server(server, {
   transports: ['websocket', 'polling']
 });
 
-app.use(express.static(path.join(__dirname, '..', 'public')));
+app.use(
+  express.static(path.join(__dirname, '..', 'public'), {
+    setHeaders: (res) => {
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    }
+  })
+);
 
 // Health check
 app.get('/api/health', (_req, res) => {

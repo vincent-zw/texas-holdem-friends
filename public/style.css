@@ -213,9 +213,14 @@ input:focus, select:focus {
 
 /* ==================== GAME LAYOUT ==================== */
 #game-view {
+  position: fixed;
+  inset: 0;
   height: 100dvh;
+  width: 100%;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 .top-bar {
@@ -359,6 +364,11 @@ input:focus, select:focus {
   background: rgba(0, 0, 0, 0.35);
   padding: 5px 12px;
   border-radius: 8px;
+  min-height: 28px;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ==================== CARDS ==================== */
@@ -646,35 +656,52 @@ input:focus, select:focus {
 
 /* ==================== BOTTOM ACTION BAR ==================== */
 .action-bar {
+  position: relative;
+  flex-shrink: 0;
   background: var(--surface);
   border-top: 1px solid var(--border);
-  padding: 10px 14px;
+  padding: 8px 14px calc(10px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   gap: 8px;
+  z-index: 25;
 }
 .action-bar-info {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 36px;
+  flex-wrap: nowrap;
 }
 .hand-hint {
   font-size: 13px;
   color: #86efac;
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .seat-controls {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
-.bet-controls {
+.bet-slot {
+  height: 48px;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  align-items: center;
+  justify-content: center;
+}
+.bet-wait-hint {
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+}
+.bet-controls {
+  width: 100%;
 }
 .bet-primary-row {
   display: grid;
@@ -685,16 +712,20 @@ input:focus, select:focus {
   width: 100%;
 }
 .raise-panel {
-  max-width: 520px;
-  margin: 0 auto;
-  width: 100%;
-  background: #0b111e;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 10px 12px;
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%);
+  width: min(520px, calc(100% - 20px));
+  background: rgba(11, 17, 30, 0.98);
+  border: 1px solid var(--gold);
+  border-radius: 14px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.6);
+  z-index: 40;
 }
 .quick-bets {
   display: grid;

@@ -131,8 +131,28 @@
       </aside>
     </main>
 
-    <!-- Bottom Action Bar -->
+    <!-- Bottom Action Bar (fixed height so table never jumps) -->
     <footer class="action-bar">
+      <!-- Floating Raise Drawer (overlays above action bar, zero layout shift) -->
+      <div id="raise-panel" class="raise-panel hidden">
+        <div class="quick-bets">
+          <button type="button" class="btn btn-sm btn-ghost" data-quick="min">最小</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-quick="half">1/2池</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-quick="twothirds">2/3池</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-quick="pot">满池</button>
+          <button type="button" class="btn btn-sm btn-danger" data-quick="allin">全下</button>
+        </div>
+        <div class="raise-stepper-row">
+          <button type="button" id="btn-raise-minus" class="btn btn-sm btn-ghost step-btn">－</button>
+          <input type="number" id="raise-input" class="raise-num" min="20" step="10" />
+          <button type="button" id="btn-raise-plus" class="btn btn-sm btn-ghost step-btn">＋</button>
+          <button id="btn-confirm-raise" class="btn btn-gold confirm-raise-btn">确认加注</button>
+        </div>
+        <div class="raise-slider-row">
+          <input type="range" id="raise-slider" min="20" max="1000" step="10" />
+        </div>
+      </div>
+
       <div class="action-bar-info">
         <span id="my-hand-hint" class="hand-hint"></span>
         <div class="seat-controls">
@@ -144,29 +164,14 @@
         </div>
       </div>
 
-      <!-- Betting Controls (shown only on my turn) -->
-      <div id="bet-controls" class="bet-controls hidden">
-        <div class="bet-primary-row">
-          <button id="btn-fold" class="btn btn-lg btn-danger">弃牌</button>
-          <button id="btn-check-call" class="btn btn-lg btn-primary">过牌</button>
-          <button id="btn-toggle-raise" class="btn btn-lg btn-gold">加注</button>
-        </div>
-        <div id="raise-panel" class="raise-panel hidden">
-          <div class="quick-bets">
-            <button type="button" class="btn btn-sm btn-ghost" data-quick="min">最小</button>
-            <button type="button" class="btn btn-sm btn-ghost" data-quick="half">1/2池</button>
-            <button type="button" class="btn btn-sm btn-ghost" data-quick="twothirds">2/3池</button>
-            <button type="button" class="btn btn-sm btn-ghost" data-quick="pot">满池</button>
-            <button type="button" class="btn btn-sm btn-danger" data-quick="allin">全下</button>
-          </div>
-          <div class="raise-stepper-row">
-            <button type="button" id="btn-raise-minus" class="btn btn-sm btn-ghost step-btn">－</button>
-            <input type="number" id="raise-input" class="raise-num" min="20" step="10" />
-            <button type="button" id="btn-raise-plus" class="btn btn-sm btn-ghost step-btn">＋</button>
-            <button id="btn-confirm-raise" class="btn btn-gold confirm-raise-btn">确认加注</button>
-          </div>
-          <div class="raise-slider-row">
-            <input type="range" id="raise-slider" min="20" max="1000" step="10" />
+      <!-- Fixed-height Betting Slot -->
+      <div class="bet-slot">
+        <div id="bet-wait-hint" class="bet-wait-hint">等待牌局操作...</div>
+        <div id="bet-controls" class="bet-controls hidden">
+          <div class="bet-primary-row">
+            <button id="btn-fold" class="btn btn-lg btn-danger">弃牌</button>
+            <button id="btn-check-call" class="btn btn-lg btn-primary">过牌</button>
+            <button id="btn-toggle-raise" class="btn btn-lg btn-gold">加注</button>
           </div>
         </div>
       </div>
