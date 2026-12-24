@@ -672,8 +672,27 @@ input:focus, select:focus {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 30px;
+  min-height: 36px;
+  max-width: 600px;
+  width: 100%;
+  margin: 0 auto;
   flex-wrap: nowrap;
+}
+.action-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-shrink: 1;
+}
+.action-bar-left .btn-ptt {
+  height: 36px;
+  min-width: 112px;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 700;
+  border-radius: 9px;
+  flex-shrink: 0;
 }
 .hand-hint {
   font-size: 13px;
@@ -914,19 +933,19 @@ input:focus, select:focus {
   flex-shrink: 0;
   cursor: pointer;
 }
-.chat-tool-btn, .chat-send-btn {
+.chat-tool-btn {
   height: 44px;
-  padding: 0 11px;
-  font-size: 15px;
+  width: 44px;
+  padding: 0;
+  font-size: 17px;
   flex-shrink: 0;
 }
-.bottom-chat-bar .btn-ptt {
+.chat-send-btn {
   height: 44px;
-  min-width: 104px;
-  padding: 0 12px;
-  font-size: 14px;
+  min-width: 68px;
+  padding: 0 16px;
+  font-size: 15px;
   font-weight: 700;
-  border-radius: 9px;
   flex-shrink: 0;
 }
 

@@ -164,7 +164,10 @@
       </div>
 
       <div class="action-bar-info">
-        <span id="my-hand-hint" class="hand-hint"></span>
+        <div class="action-bar-left">
+          <button type="button" id="btn-ptt" class="btn btn-sm btn-ptt" title="按住说话，松开发送，上滑取消">🎙️ 按住说话</button>
+          <span id="my-hand-hint" class="hand-hint"></span>
+        </div>
         <div class="seat-controls">
           <button id="btn-reveal-cards" class="btn btn-xs btn-gold hidden">🃏 亮牌</button>
           <button id="btn-sit-out" class="btn btn-xs btn-ghost hidden">下局暂离</button>
@@ -194,15 +197,14 @@
         </div>
       </div>
 
-      <!-- Fixed Bottom Chat + Quick Phrase + Voice Strip (never covers table) -->
+      <!-- Fixed Bottom Chat + Quick Phrase Strip (wider input & send button) -->
       <form id="bottom-chat-form" class="bottom-chat-bar">
         <button type="button" id="btn-toggle-emote" class="btn btn-sm btn-ghost chat-tool-btn" title="快捷常用语">💬</button>
         <div class="bottom-chat-input-wrap">
           <span id="chat-target-pill" class="chat-target-pill hidden"></span>
           <input type="text" id="bottom-chat-input" maxlength="40" placeholder="输入聊天飘桌面..." autocomplete="off" />
         </div>
-        <button type="submit" class="btn btn-sm btn-primary chat-send-btn">发</button>
-        <button type="button" id="btn-ptt" class="btn btn-sm btn-ptt" title="按住说话，松开发送，上滑取消">🎙️ 按住说话</button>
+        <button type="submit" class="btn btn-sm btn-primary chat-send-btn">发送</button>
       </form>
     </footer>
   </div>
