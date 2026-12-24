@@ -290,18 +290,31 @@
     const existing = loadSession();
     const token = existing && existing.roomId === roomId ? existing.token : undefined;
 
-    socket.emit('join_room', { roomId, playerName, password, token }, (res) => {
-      if (!res || !res.ok) {
-        showToast(res?.error || '加入房间失败', 'error');
-        return;
-      }
-      currentRoomId = res.roomId;
-      activeSession = { roomId: res.roomId, token: res.token, name: playerName };
-      saveSession(activeSession);
-      history.replaceState(null, '', `?room=${res.roomId}`);
-      enterGameView();
-      setConnStatus('online');
-    });
+    function submitJoin(allowTakeover = false) {
+      socket.emit('join_room', { roomId, playerName, password, token, allowTakeover }, (res) => {
+        if (!res || !res.ok) {
+          if (res?.code === 'NAME_IN_USE_ONLINE' && !allowTakeover) {
+            if (confirm(res.error)) {
+              submitJoin(true);
+            }
+            return;
+          }
+          showToast(res?.error || '加入房间失败', 'error');
+          return;
+        }
+        currentRoomId = res.roomId;
+        activeSession = { roomId: res.roomId, token: res.token, name: playerName };
+        saveSession(activeSession);
+        history.replaceState(null, '', `?room=${res.roomId}`);
+        enterGameView();
+        setConnStatus('online');
+        if (res.tookOver) {
+          showToast(`已成功接管「${playerName}」的原座位和筹码`, 'success');
+        }
+      });
+    }
+
+    submitJoin(false);
   });
 
   // ==================== TOP BAR ACTIONS ====================
@@ -1325,6 +1338,13 @@
 
   socket.on('kicked', ({ message }) => {
     showToast(message || '你已被移出房间', 'error');
+    clearSession();
+    activeSession = null;
+    enterLobbyView();
+  });
+
+  socket.on('replaced', ({ message }) => {
+    showToast(message || '你的账号已在另一台设备登录', 'warn');
     clearSession();
     activeSession = null;
     enterLobbyView();

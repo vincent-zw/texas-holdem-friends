@@ -117,7 +117,9 @@ io.on('connection', (socket) => {
       const result = fn();
       if (typeof cb === 'function') cb({ ok: true, ...result });
     } catch (err) {
-      if (typeof cb === 'function') cb({ ok: false, error: err.message || '操作失败' });
+      if (typeof cb === 'function') {
+        cb({ ok: false, error: err.message || '操作失败', code: err.code || '' });
+      }
     }
   }
 
@@ -163,18 +165,28 @@ io.on('connection', (socket) => {
         throw new Error('房间密码不正确');
       }
 
-      const { player, reconnected } = room.addPlayer({
+      const { player, reconnected, tookOver, previousSocketId } = room.addPlayer({
         name: payload.playerName || '玩家',
         socketId: socket.id,
-        token: payload.token
+        token: payload.token,
+        allowTakeover: Boolean(payload.allowTakeover)
       });
+
+      // Notify & detach previous device if this player switched devices
+      if (previousSocketId && previousSocketId !== socket.id) {
+        io.to(previousSocketId).emit('replaced', {
+          message: '你的昵称已在另一台设备登录，当前设备已断开'
+        });
+        const oldSock = io.sockets.sockets.get(previousSocketId);
+        if (oldSock) oldSock.leave(roomId);
+      }
 
       currentRoomId = roomId;
       currentPlayerId = player.id;
       socket.join(roomId);
       broadcastRoom(room);
 
-      return { roomId, playerId: player.id, token: player.token, reconnected };
+      return { roomId, playerId: player.id, token: player.token, reconnected, tookOver };
     });
   });
 

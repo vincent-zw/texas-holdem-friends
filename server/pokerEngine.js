@@ -103,21 +103,39 @@ class PokerRoom {
     return ['preflop', 'flop', 'turn', 'river'].includes(this.phase);
   }
 
-  addPlayer({ name, socketId, token, isAdmin = false, buyIn }) {
-    // Reconnect by token
+  addPlayer({ name, socketId, token, isAdmin = false, buyIn, allowTakeover = false }) {
+    // 1. Reconnect by token
     if (token && this.tokenToPlayerId.has(token)) {
       const existing = this.players.get(this.tokenToPlayerId.get(token));
       if (existing) {
+        const previousSocketId = existing.socketId && existing.socketId !== socketId ? existing.socketId : null;
         existing.connected = true;
         existing.socketId = socketId;
         if (name && name.trim()) {
           existing.name = name.trim().slice(0, 16);
         }
-        return { player: existing, reconnected: true };
+        return { player: existing, reconnected: true, tookOver: false, previousSocketId };
       }
     }
 
     const cleanName = (name || '玩家').trim().slice(0, 16) || '玩家';
+
+    // 2. Reclaim / takeover by exact same nickname (e.g. switching browser or phone -> iPad)
+    const sameNamePlayer = [...this.players.values()].find((p) => p.name === cleanName);
+    if (sameNamePlayer) {
+      if (sameNamePlayer.connected && !allowTakeover) {
+        const err = new Error(`房间里已有在线的「${cleanName}」，是否顶掉旧设备并接管原座位和筹码？`);
+        err.code = 'NAME_IN_USE_ONLINE';
+        throw err;
+      }
+      const previousSocketId =
+        sameNamePlayer.socketId && sameNamePlayer.socketId !== socketId ? sameNamePlayer.socketId : null;
+      sameNamePlayer.connected = true;
+      sameNamePlayer.socketId = socketId;
+      this.log(`${cleanName} 已切换设备重新接管座位`);
+      return { player: sameNamePlayer, reconnected: true, tookOver: true, previousSocketId };
+    }
+
     const playerId = makeId('p_');
     const playerToken = token || makeId('tk_');
     const seat = this.findFirstEmptySeat();

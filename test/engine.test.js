@@ -186,3 +186,30 @@ test('Pre-fold automatically folds player when their turn arrives', () => {
   assert.equal(others[1].folded, true);
   assert.equal(room.winners[0].playerId, firstActor.id);
 });
+
+test('Same-name device switch reclaims seat/chips seamlessly when offline or with takeover confirm', () => {
+  const room = new PokerRoom({ id: 'TEST06', defaultBuyIn: 1000 });
+  const { player: aa } = room.addPlayer({ name: 'AA', socketId: 'phone_1', isAdmin: true });
+  aa.chips = 2350;
+
+  // Switching while old phone is still online requires takeover confirmation
+  assert.throws(
+    () => room.addPlayer({ name: 'AA', socketId: 'ipad_1', allowTakeover: false }),
+    (err) => err.code === 'NAME_IN_USE_ONLINE'
+  );
+
+  // Confirmed takeover hands over the exact same player, seat, chips, admin, and token
+  const res1 = room.addPlayer({ name: 'AA', socketId: 'ipad_1', allowTakeover: true });
+  assert.equal(res1.player.id, aa.id);
+  assert.equal(res1.player.chips, 2350);
+  assert.equal(res1.player.isAdmin, true);
+  assert.equal(res1.tookOver, true);
+  assert.equal(res1.previousSocketId, 'phone_1');
+
+  // If iPad disconnects, a third browser with name 'AA' auto-reclaims without prompt
+  room.markDisconnected(aa.id, 'ipad_1');
+  const res2 = room.addPlayer({ name: 'AA', socketId: 'mac_1', allowTakeover: false });
+  assert.equal(res2.player.id, aa.id);
+  assert.equal(res2.player.chips, 2350);
+  assert.equal(res2.tookOver, true);
+});
