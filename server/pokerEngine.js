@@ -16,7 +16,7 @@ class PokerRoom {
     requireRebuyApproval = true,
     autoDeal = true,
     autoDealDelaySec = 5,
-    turnTimeoutSec = 180,
+    turnTimeoutSec = 120,
     maxSeats = 9
   }) {
     this.id = id;

@@ -1043,7 +1043,7 @@
     $('adm-chk-approval').checked = state.requireRebuyApproval;
     $('adm-chk-autodeal').checked = state.autoDeal;
     $('adm-deal-delay').value = String(state.autoDealDelaySec || 5);
-    $('adm-turn-timeout').value = String(state.turnTimeoutSec !== undefined ? state.turnTimeoutSec : 180);
+    $('adm-turn-timeout').value = String(state.turnTimeoutSec !== undefined ? state.turnTimeoutSec : 120);
     if (document.activeElement !== $('adm-sb')) $('adm-sb').value = state.pendingBlinds?.smallBlind || state.smallBlind;
     if (document.activeElement !== $('adm-bb')) $('adm-bb').value = state.pendingBlinds?.bigBlind || state.bigBlind;
 
@@ -1203,7 +1203,7 @@
           let timerSuffix = '';
           if (state.turnDeadline) {
             const leftSec = Math.max(0, Math.ceil((state.turnDeadline - Date.now()) / 1000));
-            if (leftSec <= 60) {
+            if (leftSec <= 30) {
               timerSuffix = `（⏱ ${leftSec}s）`;
             }
           }
@@ -1384,11 +1384,11 @@
     if (!$('admin-modal').classList.contains('hidden')) renderAdminModal();
   }
 
-  // Live 1s countdown refresh when a turn timer is within last 60s
+  // Live 1s countdown refresh when a turn timer is within last 30s
   setInterval(() => {
     if (!state || !state.turnDeadline || state.turnSeat === null) return;
     const leftSec = Math.max(0, Math.ceil((state.turnDeadline - Date.now()) / 1000));
-    if (leftSec <= 60) {
+    if (leftSec <= 30) {
       const activePlayer = state.players.find((p) => p.seat === state.turnSeat);
       if (activePlayer) {
         const phaseMap = {
