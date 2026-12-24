@@ -285,3 +285,21 @@ test('Disconnected players are skipped in new hands so table never waits for off
   assert.equal(room.handParticipants.has(p2.id), true);
   assert.equal(room.handParticipants.has(p3.id), false);
 });
+
+test('Out-of-turn standUp mid-hand folds cleanly and ends hand when 1 player remains', () => {
+  const room = new PokerRoom({ id: 'TEST11', defaultBuyIn: 1000 });
+  const { player: p1 } = room.addPlayer({ name: 'A', socketId: 's1', isAdmin: true });
+  const { player: p2 } = room.addPlayer({ name: 'B', socketId: 's2' });
+
+  room.startHand();
+  const nonActor = room.turnSeat === p1.seat ? p2 : p1;
+  const actor = room.turnSeat === p1.seat ? p1 : p2;
+
+  // Non-acting player stands up mid-hand -> should fold cleanly without throwing and award pot to actor
+  const res = room.standUp(nonActor.id);
+  assert.equal(res.handEnded, true);
+  assert.equal(room.phase, 'showdown');
+  assert.equal(room.turnSeat, null);
+  assert.equal(nonActor.seat, null);
+  assert.equal(room.winners[0].playerId, actor.id);
+});

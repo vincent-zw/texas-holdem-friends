@@ -271,8 +271,19 @@ io.on('connection', (socket) => {
   socket.on('stand_up', (cb) => {
     safeReply(cb, () => {
       const { room, playerId } = getContext();
-      room.standUp(playerId);
-      broadcastRoom(room);
+      const res = room.standUp(playerId);
+      if (res.handEnded) {
+        clearTurnTimer(room);
+        broadcastRoom(room);
+        scheduleNextHandIfReady(room);
+      } else if (res.needsRunout) {
+        clearTurnTimer(room);
+        broadcastRoom(room);
+        runOutBoard(room);
+      } else {
+        syncTurnTimer(room);
+        broadcastRoom(room);
+      }
       return {};
     });
   });
@@ -392,9 +403,11 @@ io.on('connection', (socket) => {
   socket.on('admin_kick', ({ targetPlayerId, keepChips = true } = {}, cb) => {
     safeReply(cb, () => {
       const { room, playerId } = getContext();
-      const { prevSocketId, keepChips: kept } = room.kickPlayer(playerId, targetPlayerId, {
-        keepChips: keepChips !== false
-      });
+      const { prevSocketId, keepChips: kept, handEnded, needsRunout } = room.kickPlayer(
+        playerId,
+        targetPlayerId,
+        { keepChips: keepChips !== false }
+      );
       if (prevSocketId) {
         io.to(prevSocketId).emit('kicked', {
           message: kept
@@ -404,7 +417,18 @@ io.on('connection', (socket) => {
         const targetSocket = io.sockets.sockets.get(prevSocketId);
         if (targetSocket) targetSocket.leave(room.id);
       }
-      broadcastRoom(room);
+      if (handEnded) {
+        clearTurnTimer(room);
+        broadcastRoom(room);
+        scheduleNextHandIfReady(room);
+      } else if (needsRunout) {
+        clearTurnTimer(room);
+        broadcastRoom(room);
+        runOutBoard(room);
+      } else {
+        syncTurnTimer(room);
+        broadcastRoom(room);
+      }
       return { keepChips: kept };
     });
   });

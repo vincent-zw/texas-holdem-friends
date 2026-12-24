@@ -1209,7 +1209,10 @@
           ? '人数满 2 人后，点击右下角「开始游戏」发牌'
           : '等待管理员开始游戏...';
       } else {
-        const activePlayer = state.players.find((p) => p.seat === state.turnSeat);
+        const activePlayer =
+          state.turnSeat !== null && state.turnSeat !== undefined
+            ? state.players.find((p) => p.seat === state.turnSeat)
+            : null;
         if (activePlayer) {
           let timerSuffix = '';
           if (state.turnDeadline) {
@@ -1373,7 +1376,10 @@
       $('bet-controls').classList.add('hidden');
       $('raise-panel').classList.add('hidden');
       $('bet-wait-row').classList.remove('hidden');
-      const activeP = state.players.find((p) => p.seat === state.turnSeat);
+      const activeP =
+        state.turnSeat !== null && state.turnSeat !== undefined
+          ? state.players.find((p) => p.seat === state.turnSeat)
+          : null;
       $('bet-wait-hint').textContent = activeP
         ? `等待 ${activeP.name} 行动...`
         : state.phase === 'showdown'
@@ -1400,7 +1406,10 @@
     if (!state || !state.turnDeadline || state.turnSeat === null) return;
     const leftSec = Math.max(0, Math.ceil((state.turnDeadline - Date.now()) / 1000));
     if (leftSec <= 30) {
-      const activePlayer = state.players.find((p) => p.seat === state.turnSeat);
+      const activePlayer =
+          state.turnSeat !== null && state.turnSeat !== undefined
+            ? state.players.find((p) => p.seat === state.turnSeat)
+            : null;
       if (activePlayer) {
         const phaseMap = {
           preflop: '翻前下注',

@@ -237,16 +237,52 @@ class PokerRoom {
     this.log(`${p.name} 坐到了 ${seatIndex + 1} 号位`);
   }
 
+  _forceFoldPlayer(p) {
+    if (!this.isHandActive() || !this.handParticipants.has(p.id) || p.folded) {
+      return { handEnded: false, needsRunout: false };
+    }
+    if (p.seat === this.turnSeat) {
+      return this.handleAction(p.id, 'fold');
+    }
+    // Out-of-turn fold (player stood up or was kicked while waiting)
+    p.folded = true;
+    p.hasActedThisRound = true;
+    p.preFold = false;
+    p.lastAction = '弃牌';
+    this.pots = this.calculateSidePots();
+
+    const remaining = this._nonFoldedPlayers();
+    if (remaining.length === 1) {
+      this._awardUncontested(remaining[0]);
+      return { handEnded: true, needsRunout: false };
+    }
+    const actionable = this._actionablePlayers();
+    const allSettled = actionable.every(
+      (pl) => pl.hasActedThisRound && pl.currentBet === this.currentBet
+    );
+    if (allSettled || this._shouldRunOut()) {
+      if (this._shouldRunOut()) {
+        this.turnSeat = null;
+        return { handEnded: false, needsRunout: true };
+      }
+      const advanced = this.advanceStreet();
+      if (advanced.handEnded || advanced.needsRunout) {
+        return { handEnded: Boolean(advanced.handEnded), needsRunout: Boolean(advanced.needsRunout) };
+      }
+      return this._processAutoPreFolds();
+    }
+    return { handEnded: false, needsRunout: false };
+  }
+
   standUp(playerId) {
     const p = this.players.get(playerId);
     if (!p) throw new Error('玩家不存在');
-    if (this.isHandActive() && this.handParticipants.has(playerId) && !p.folded) {
-      // Fold them first
-      this.handleAction(playerId, 'fold');
-    }
+    const handRes = this._forceFoldPlayer(p);
     p.seat = null;
     p.sittingOut = true;
+    p.preFold = false;
     this.log(`${p.name} 离座旁观`);
+    return handRes;
   }
 
   toggleSitOut(playerId, sitOut) {
@@ -380,9 +416,7 @@ class PokerRoom {
     const target = this.players.get(targetPlayerId);
     if (!target) throw new Error('玩家不存在');
 
-    if (this.isHandActive() && this.handParticipants.has(target.id) && !target.folded) {
-      this.handleAction(target.id, 'fold');
-    }
+    const handRes = this._forceFoldPlayer(target);
     this.rebuyRequests = this.rebuyRequests.filter((r) => r.playerId !== target.id);
 
     const prevSocketId = target.socketId;
@@ -393,13 +427,13 @@ class PokerRoom {
       target.socketId = null;
       target.preFold = false;
       this.log(`管理员 ${admin.name} 将 ${target.name} 请离了牌桌（已保留筹码 ${target.chips}，可随时重进）`);
-      return { target, prevSocketId, keepChips: true };
+      return { target, prevSocketId, keepChips: true, ...handRes };
     }
 
     this.players.delete(target.id);
     this.tokenToPlayerId.delete(target.token);
     this.log(`管理员 ${admin.name} 将 ${target.name} 彻底移出了房间`);
-    return { target, prevSocketId, keepChips: false };
+    return { target, prevSocketId, keepChips: false, ...handRes };
   }
 
   transferAdmin(adminId, targetPlayerId) {
