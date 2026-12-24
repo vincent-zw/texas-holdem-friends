@@ -642,7 +642,7 @@
     $('raise-panel').classList.add('hidden');
     const isSelf = !player || player.id === state.me.id;
     setChatTarget(isSelf ? null : player);
-    $('emote-tray-title').textContent = isSelf ? '快捷常用语（不挡桌面）' : `向 ${player.name} 喊话`;
+    $('emote-tray-title').textContent = isSelf ? '快捷常用语' : `向 ${player.name} 喊话`;
     const phrases = isSelf ? SELF_PHRASES : OTHER_PHRASES;
     $('emote-phrase-grid').innerHTML = phrases
       .map((txt) => `<button type="button" class="emote-btn" data-phrase="${escapeHtml(txt)}">${escapeHtml(txt)}</button>`)
@@ -1278,8 +1278,11 @@
       const canPreFold = Boolean(state.me?.canPreFold);
       const isPreFolded = Boolean(state.me?.preFold);
       $('btn-prefold').classList.toggle('hidden', !canPreFold);
+      $('bet-wait-hint').classList.toggle('hidden', canPreFold);
       $('btn-prefold').classList.toggle('armed', isPreFolded);
-      $('btn-prefold').textContent = isPreFolded ? '✓ 已选提前弃牌（取消）' : '提前弃牌';
+      $('btn-prefold').textContent = isPreFolded
+        ? '☑ 已选提前弃牌 · 点击取消'
+        : '☐ 提前弃牌 · 轮到我自动弃牌';
     }
 
     // Live-refresh open modals
