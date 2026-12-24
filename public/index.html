@@ -18,6 +18,15 @@
         <p class="subtitle">简洁私密 · 服务端发牌 · 补码审批与账本</p>
       </div>
 
+      <!-- Optional quick resume banner when opening root URL with a saved room -->
+      <div id="resume-banner" class="resume-banner hidden">
+        <span id="resume-banner-text">上次在房间 ------</span>
+        <div class="resume-banner-actions">
+          <button type="button" id="btn-resume-room" class="btn btn-xs btn-primary">一键回去</button>
+          <button type="button" id="btn-dismiss-resume" class="icon-btn" style="font-size:14px;padding:2px 4px;" title="忽略">✕</button>
+        </div>
+      </div>
+
       <div class="tabs">
         <button class="tab-btn active" data-tab="create">创建房间</button>
         <button class="tab-btn" data-tab="join">加入房间</button>
@@ -100,6 +109,7 @@
           管理 <span id="admin-badge" class="badge hidden">0</span>
         </button>
         <button id="btn-toggle-log" class="btn btn-sm btn-ghost">记录</button>
+        <button id="btn-leave-room" class="btn btn-sm btn-ghost" title="退出并返回大厅">退出</button>
       </div>
     </header>
 

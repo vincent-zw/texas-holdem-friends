@@ -456,6 +456,22 @@ io.on('connection', (socket) => {
     });
   });
 
+  socket.on('leave_room', (cb) => {
+    safeReply(cb, () => {
+      if (currentRoomId && currentPlayerId) {
+        const room = rooms.get(currentRoomId);
+        if (room) {
+          const changed = room.markDisconnected(currentPlayerId, socket.id);
+          if (changed) broadcastRoom(room);
+        }
+        socket.leave(currentRoomId);
+      }
+      currentRoomId = null;
+      currentPlayerId = null;
+      return {};
+    });
+  });
+
   socket.on('disconnect', () => {
     if (!currentRoomId || !currentPlayerId) return;
     const room = rooms.get(currentRoomId);

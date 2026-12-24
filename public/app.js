@@ -196,10 +196,30 @@
     );
   }
 
-  // Initial auto-reconnect if saved session matches current inviteRoom (or no inviteRoom)
-  if (saved && saved.roomId && saved.token && (!inviteRoom || inviteRoom === saved.roomId)) {
-    activeSession = saved;
+  // Auto-reconnect ONLY when URL explicitly has matching ?room=XXXXXX;
+  // Opening root URL without ?room= stays in lobby with a 1-tap resume banner so you can freely create a new room!
+  if (saved && saved.roomId && saved.token) {
+    if (inviteRoom && inviteRoom === saved.roomId) {
+      activeSession = saved;
+    } else if (!inviteRoom) {
+      $('resume-banner-text').textContent = `上次在房间 ${saved.roomId}（${saved.name || '玩家'}）`;
+      $('resume-banner').classList.remove('hidden');
+    }
   }
+
+  $('btn-resume-room').addEventListener('click', () => {
+    const s = loadSession();
+    if (!s || !s.roomId) return;
+    activeSession = s;
+    history.replaceState(null, '', `?room=${s.roomId}`);
+    rejoinActiveRoom(false);
+  });
+
+  $('btn-dismiss-resume').addEventListener('click', () => {
+    clearSession();
+    activeSession = null;
+    $('resume-banner').classList.add('hidden');
+  });
 
   // Keep Render free tier awake while in a room (HTTP ping every 4 min)
   setInterval(() => {
@@ -395,6 +415,17 @@
 
   $('btn-toggle-log').addEventListener('click', () => {
     $('log-drawer').classList.toggle('hidden');
+  });
+
+  $('btn-leave-room').addEventListener('click', () => {
+    if (!confirm('确定退出当前房间并返回大厅吗？（你的筹码和账本仍会保留在房间内）')) return;
+    socket.emit('leave_room', () => {});
+    clearSession();
+    activeSession = null;
+    history.replaceState(null, '', '/');
+    $('resume-banner').classList.add('hidden');
+    enterLobbyView();
+    showToast('已返回大厅，可随时创建或加入新房间', 'info');
   });
   $('btn-close-log').addEventListener('click', () => {
     $('log-drawer').classList.add('hidden');
