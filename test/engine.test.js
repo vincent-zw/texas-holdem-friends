@@ -162,29 +162,27 @@ test('Players can voluntarily reveal hole cards after uncontested win', () => {
   assert.equal(room.autoDealDelaySec, 10);
 });
 
-test('Pre-fold automatically folds player when their turn arrives', () => {
+test('Pre-check/fold auto-checks when free and auto-folds when facing a bet', () => {
   const room = new PokerRoom({ id: 'TEST05' });
   const { player: p1 } = room.addPlayer({ name: 'A', socketId: 's1', isAdmin: true });
   const { player: p2 } = room.addPlayer({ name: 'B', socketId: 's2' });
   const { player: p3 } = room.addPlayer({ name: 'C', socketId: 's3' });
 
   room.startHand();
-  const firstActor = room.getPlayerBySeat(room.turnSeat);
-  const others = [p1, p2, p3].filter((p) => p.id !== firstActor.id);
+  const firstActor = room.getPlayerBySeat(room.turnSeat); // UTG
+  const sbPlayer = room.getPlayerBySeat(room.sbSeat);
+  const bbPlayer = room.getPlayerBySeat(room.bbSeat);
 
-  // Both waiting players arm pre-fold
-  room.setPreFold(others[0].id, true);
-  room.setPreFold(others[1].id, true);
-  assert.equal(others[0].preFold, true);
-  assert.equal(others[1].preFold, true);
+  // SB and BB both arm pre-check/fold
+  room.setPreFold(sbPlayer.id, true);
+  room.setPreFold(bbPlayer.id, true);
 
-  // First actor calls -> both pre-folded players auto-fold and firstActor wins uncontested
+  // UTG calls (20) -> SB faces toCall=10 so auto-folds; BB has toCall=0 so auto-checks -> advances to flop!
   const res = room.handleAction(firstActor.id, 'call');
-  assert.equal(res.handEnded, true);
-  assert.equal(room.phase, 'showdown');
-  assert.equal(others[0].folded, true);
-  assert.equal(others[1].folded, true);
-  assert.equal(room.winners[0].playerId, firstActor.id);
+  assert.equal(res.handEnded, false);
+  assert.equal(sbPlayer.folded, true);
+  assert.equal(bbPlayer.folded, false);
+  assert.equal(room.phase, 'flop');
 });
 
 test('Same-name device switch reclaims seat/chips seamlessly when offline or with takeover confirm', () => {

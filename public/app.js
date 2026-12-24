@@ -1345,6 +1345,7 @@
     const t = state.myTurn;
     if (t) {
       $('bet-wait-row').classList.add('hidden');
+      $('btn-prefold').classList.add('hidden');
       $('bet-controls').classList.remove('hidden');
       $('btn-check-call').textContent = t.canCheck ? '过牌' : `跟注 ${t.toCall}`;
       $('btn-toggle-raise').classList.toggle('hidden', !t.canRaise);
@@ -1371,11 +1372,10 @@
       const canPreFold = Boolean(state.me?.canPreFold);
       const isPreFolded = Boolean(state.me?.preFold);
       $('btn-prefold').classList.toggle('hidden', !canPreFold);
-      $('bet-wait-hint').classList.toggle('hidden', canPreFold);
+      $('bet-wait-hint').classList.remove('hidden');
       $('btn-prefold').classList.toggle('armed', isPreFolded);
       $('btn-prefold').setAttribute('aria-checked', String(isPreFolded));
-      $('prefold-label').textContent = isPreFolded ? '已开启提前弃牌' : '提前弃牌';
-      $('prefold-sub').textContent = isPreFolded ? '轮到我自动弃牌 · 点此取消' : '轮到我时自动弃牌';
+      $('prefold-label').textContent = isPreFolded ? '已选过/弃' : '过/弃';
     }
 
     // Live-refresh open modals

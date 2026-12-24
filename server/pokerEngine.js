@@ -631,7 +631,9 @@ class PokerRoom {
       const actor = this.getPlayerBySeat(this.turnSeat);
       if (!actor || !actor.preFold) break;
       actor.preFold = false;
-      lastRes = this.handleAction(actor.id, 'fold', 0, true);
+      const toCall = Math.max(0, this.currentBet - actor.currentBet);
+      const autoAction = toCall === 0 ? 'check' : 'fold';
+      lastRes = this.handleAction(actor.id, autoAction, 0, true);
       if (lastRes.handEnded || lastRes.needsRunout) break;
     }
     return lastRes;
@@ -655,8 +657,8 @@ class PokerRoom {
     } else if (action === 'check') {
       if (toCall > 0) throw new Error(`当前需要跟注 ${toCall}，不能过牌`);
       player.hasActedThisRound = true;
-      player.lastAction = '过牌';
-      this.log(`${player.name} 过牌`);
+      player.lastAction = _isAutoPreFold ? '提前过牌' : '过牌';
+      this.log(`${player.name} ${_isAutoPreFold ? '提前过牌' : '过牌'}`);
     } else if (action === 'call') {
       const actual = Math.min(player.chips, toCall);
       player.chips -= actual;

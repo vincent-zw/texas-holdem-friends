@@ -745,15 +745,47 @@ input:focus, select:focus {
 .action-bar-left {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
   flex-shrink: 1;
 }
+.btn-prefold-chip {
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: #172033;
+  border: 1px solid #334155;
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.btn-prefold-chip .prefold-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #475569;
+  transition: background 0.15s;
+}
+.btn-prefold-chip.armed {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: #ef4444;
+  color: #fecaca;
+}
+.btn-prefold-chip.armed .prefold-dot {
+  background: #ef4444;
+  box-shadow: 0 0 6px rgba(239, 68, 68, 0.8);
+}
 .action-bar-left .btn-ptt {
   height: 36px;
-  min-width: 112px;
-  padding: 0 12px;
-  font-size: 14px;
+  min-width: 96px;
+  padding: 0 10px;
+  font-size: 13px;
   font-weight: 700;
   border-radius: 9px;
   flex-shrink: 0;
@@ -1572,16 +1604,19 @@ body.stealth-mode .btn-primary {
   border-color: #4b5a70;
   color: #d7dae0;
 }
-body.stealth-mode .btn-prefold-bar {
+body.stealth-mode .btn-prefold-chip {
   background: #21252b;
   border-color: #2c313c;
+  color: #9da5b4;
 }
-body.stealth-mode .btn-prefold-bar.armed {
-  background: #2a2428;
-  border-color: #5c3a40;
+body.stealth-mode .btn-prefold-chip.armed {
+  background: #2c3645;
+  border-color: #61afef;
+  color: #d7dae0;
 }
-body.stealth-mode .btn-prefold-bar.armed .toggle-track {
+body.stealth-mode .btn-prefold-chip.armed .prefold-dot {
   background: #61afef;
+  box-shadow: none;
 }
 body.stealth-mode .bottom-chat-input-wrap,
 body.stealth-mode input[type="text"],
