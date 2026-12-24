@@ -174,7 +174,10 @@
 
       <!-- Fixed-height Betting Slot -->
       <div class="bet-slot">
-        <div id="bet-wait-hint" class="bet-wait-hint">等待牌局操作...</div>
+        <div id="bet-wait-row" class="bet-wait-row">
+          <span id="bet-wait-hint" class="bet-wait-hint">等待牌局操作...</span>
+          <button type="button" id="btn-prefold" class="btn btn-sm btn-prefold hidden">提前弃牌</button>
+        </div>
         <div id="bet-controls" class="bet-controls hidden">
           <div class="bet-primary-row">
             <button id="btn-fold" class="btn btn-lg btn-danger">弃牌</button>
@@ -186,13 +189,13 @@
 
       <!-- Fixed Bottom Chat + Quick Phrase + Voice Strip (never covers table) -->
       <form id="bottom-chat-form" class="bottom-chat-bar">
-        <button type="button" id="btn-toggle-emote" class="btn btn-xs btn-ghost chat-tool-btn" title="快捷常用语">💬</button>
+        <button type="button" id="btn-toggle-emote" class="btn btn-sm btn-ghost chat-tool-btn" title="快捷常用语">💬</button>
         <div class="bottom-chat-input-wrap">
           <span id="chat-target-pill" class="chat-target-pill hidden"></span>
           <input type="text" id="bottom-chat-input" maxlength="40" placeholder="输入聊天飘桌面..." autocomplete="off" />
         </div>
-        <button type="submit" class="btn btn-xs btn-primary chat-send-btn">发</button>
-        <button type="button" id="btn-ptt" class="btn btn-xs btn-ptt" title="按住说话，松开发送，上滑取消">🎙️ 按住</button>
+        <button type="submit" class="btn btn-sm btn-primary chat-send-btn">发</button>
+        <button type="button" id="btn-ptt" class="btn btn-sm btn-ptt" title="按住说话，松开发送，上滑取消">🎙️ 按住说话</button>
       </form>
     </footer>
   </div>

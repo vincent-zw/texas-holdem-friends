@@ -138,6 +138,7 @@ class PokerRoom {
       sittingOut: false,
       folded: false,
       allIn: false,
+      preFold: false,
       holeCards: [],
       revealedCards: false,
       currentBet: 0,
@@ -439,6 +440,7 @@ class PokerRoom {
     for (const p of this.players.values()) {
       p.holeCards = [];
       p.revealedCards = false;
+      p.preFold = false;
       p.folded = !this.handParticipants.has(p.id);
       p.allIn = false;
       p.currentBet = 0;
@@ -546,20 +548,47 @@ class PokerRoom {
     return false;
   }
 
-  handleAction(playerId, action, amount = 0) {
+  setPreFold(playerId, enabled) {
+    if (!this.isHandActive()) throw new Error('当前没有进行中的牌局');
+    const p = this.players.get(playerId);
+    if (!p) throw new Error('玩家不存在');
+    if (!this.handParticipants.has(playerId) || p.folded || p.allIn) {
+      throw new Error('当前状态无法设置提前弃牌');
+    }
+    if (p.seat === this.turnSeat) {
+      throw new Error('已经轮到你行动，请直接点击弃牌');
+    }
+    p.preFold = Boolean(enabled);
+    return p.preFold;
+  }
+
+  _processAutoPreFolds() {
+    let lastRes = { handEnded: false, needsRunout: false };
+    while (this.isHandActive() && this.turnSeat !== null) {
+      const actor = this.getPlayerBySeat(this.turnSeat);
+      if (!actor || !actor.preFold) break;
+      actor.preFold = false;
+      lastRes = this.handleAction(actor.id, 'fold', 0, true);
+      if (lastRes.handEnded || lastRes.needsRunout) break;
+    }
+    return lastRes;
+  }
+
+  handleAction(playerId, action, amount = 0, _isAutoPreFold = false) {
     if (!this.isHandActive()) throw new Error('当前没有进行中的牌局');
     const player = this.players.get(playerId);
     if (!player || player.seat !== this.turnSeat) {
       throw new Error('还没轮到你行动');
     }
 
+    player.preFold = false;
     const toCall = Math.max(0, this.currentBet - player.currentBet);
 
     if (action === 'fold') {
       player.folded = true;
       player.hasActedThisRound = true;
-      player.lastAction = '弃牌';
-      this.log(`${player.name} 弃牌`);
+      player.lastAction = _isAutoPreFold ? '提前弃牌' : '弃牌';
+      this.log(`${player.name} ${_isAutoPreFold ? '提前弃牌' : '弃牌'}`);
     } else if (action === 'check') {
       if (toCall > 0) throw new Error(`当前需要跟注 ${toCall}，不能过牌`);
       player.hasActedThisRound = true;
@@ -664,11 +693,20 @@ class PokerRoom {
         return { handEnded: false, needsRunout: true };
       }
       const advanced = this.advanceStreet();
-      return { handEnded: advanced.handEnded, needsRunout: false };
+      if (advanced.handEnded || advanced.needsRunout) {
+        return { handEnded: Boolean(advanced.handEnded), needsRunout: Boolean(advanced.needsRunout) };
+      }
+      if (!_isAutoPreFold) {
+        return this._processAutoPreFolds();
+      }
+      return { handEnded: false, needsRunout: false };
     }
 
     // Move turn to next actionable player
     this.turnSeat = this._nextActionableSeat(player.seat);
+    if (!_isAutoPreFold) {
+      return this._processAutoPreFolds();
+    }
     return { handEnded: false, needsRunout: false };
   }
 
@@ -971,6 +1009,13 @@ class PokerRoom {
             sittingOut: viewer.sittingOut,
             chips: viewer.chips,
             pendingRebuy: viewer.pendingRebuy,
+            preFold: viewer.preFold,
+            canPreFold:
+              this.isHandActive() &&
+              this.handParticipants.has(viewer.id) &&
+              !viewer.folded &&
+              !viewer.allIn &&
+              viewer.seat !== this.turnSeat,
             canRevealCards:
               this.phase === 'showdown' &&
               viewer.holeCards.length === 2 &&

@@ -161,3 +161,28 @@ test('Players can voluntarily reveal hole cards after uncontested win', () => {
   room.updateSettings(p1.id, { autoDealDelaySec: 10 });
   assert.equal(room.autoDealDelaySec, 10);
 });
+
+test('Pre-fold automatically folds player when their turn arrives', () => {
+  const room = new PokerRoom({ id: 'TEST05' });
+  const { player: p1 } = room.addPlayer({ name: 'A', socketId: 's1', isAdmin: true });
+  const { player: p2 } = room.addPlayer({ name: 'B', socketId: 's2' });
+  const { player: p3 } = room.addPlayer({ name: 'C', socketId: 's3' });
+
+  room.startHand();
+  const firstActor = room.getPlayerBySeat(room.turnSeat);
+  const others = [p1, p2, p3].filter((p) => p.id !== firstActor.id);
+
+  // Both waiting players arm pre-fold
+  room.setPreFold(others[0].id, true);
+  room.setPreFold(others[1].id, true);
+  assert.equal(others[0].preFold, true);
+  assert.equal(others[1].preFold, true);
+
+  // First actor calls -> both pre-folded players auto-fold and firstActor wins uncontested
+  const res = room.handleAction(firstActor.id, 'call');
+  assert.equal(res.handEnded, true);
+  assert.equal(room.phase, 'showdown');
+  assert.equal(others[0].folded, true);
+  assert.equal(others[1].folded, true);
+  assert.equal(room.winners[0].playerId, firstActor.id);
+});

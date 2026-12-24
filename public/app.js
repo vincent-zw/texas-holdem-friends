@@ -390,6 +390,14 @@
     });
   });
 
+  $('btn-prefold').addEventListener('click', () => {
+    if (!state || !state.me) return;
+    const next = !state.me.preFold;
+    socket.emit('set_prefold', { enabled: next }, (res) => {
+      if (!res?.ok) showToast(res?.error || '设置失败', 'error');
+    });
+  });
+
   // ==================== VOICE PUSH-TO-TALK (按住说话) ====================
   const pttBtn = $('btn-ptt');
   let mediaRecorder = null;
@@ -423,7 +431,7 @@
       recordTimer = null;
     }
     pttBtn.classList.remove('recording', 'canceling');
-    pttBtn.textContent = '🎙️ 按住';
+    pttBtn.textContent = '🎙️ 按住说话';
   }
 
   function stopMicStream() {
@@ -1230,7 +1238,7 @@
     // Betting controls (fixed-height slot so table never shifts)
     const t = state.myTurn;
     if (t) {
-      $('bet-wait-hint').classList.add('hidden');
+      $('bet-wait-row').classList.add('hidden');
       $('bet-controls').classList.remove('hidden');
       $('btn-check-call').textContent = t.canCheck ? '过牌' : `跟注 ${t.toCall}`;
       $('btn-toggle-raise').classList.toggle('hidden', !t.canRaise);
@@ -1246,13 +1254,19 @@
     } else {
       $('bet-controls').classList.add('hidden');
       $('raise-panel').classList.add('hidden');
-      $('bet-wait-hint').classList.remove('hidden');
+      $('bet-wait-row').classList.remove('hidden');
       const activeP = state.players.find((p) => p.seat === state.turnSeat);
       $('bet-wait-hint').textContent = activeP
         ? `等待 ${activeP.name} 行动...`
         : state.phase === 'showdown'
           ? '本局已结算，准备下一局...'
           : '等待开局...';
+
+      const canPreFold = Boolean(state.me?.canPreFold);
+      const isPreFolded = Boolean(state.me?.preFold);
+      $('btn-prefold').classList.toggle('hidden', !canPreFold);
+      $('btn-prefold').classList.toggle('armed', isPreFolded);
+      $('btn-prefold').textContent = isPreFolded ? '✓ 已选提前弃牌（取消）' : '提前弃牌';
     }
 
     // Live-refresh open modals

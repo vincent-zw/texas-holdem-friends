@@ -337,6 +337,15 @@ io.on('connection', (socket) => {
     });
   });
 
+  socket.on('set_prefold', ({ enabled } = {}, cb) => {
+    safeReply(cb, () => {
+      const { room, playerId } = getContext();
+      const preFold = room.setPreFold(playerId, enabled);
+      broadcastRoom(room);
+      return { preFold };
+    });
+  });
+
   socket.on('reveal_cards', (cb) => {
     safeReply(cb, () => {
       const { room, playerId } = getContext();

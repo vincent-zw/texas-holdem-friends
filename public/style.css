@@ -701,10 +701,35 @@ input:focus, select:focus {
   align-items: center;
   justify-content: center;
 }
+.bet-wait-row {
+  width: 100%;
+  max-width: 520px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
 .bet-wait-hint {
   font-size: 13px;
   color: var(--muted);
   text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.btn-prefold {
+  background: var(--surface-2);
+  border: 1px solid #ef4444;
+  color: #fca5a5;
+  min-height: 36px;
+  padding: 6px 14px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.btn-prefold.armed {
+  background: var(--danger);
+  border-color: #fca5a5;
+  color: #fff;
 }
 .bet-controls {
   width: 100%;
@@ -787,7 +812,7 @@ input:focus, select:focus {
   max-width: 600px;
   width: 100%;
   margin: 0 auto;
-  height: 36px;
+  height: 44px;
 }
 .bottom-chat-input-wrap {
   flex: 1;
@@ -797,9 +822,9 @@ input:focus, select:focus {
   gap: 4px;
   background: #0b111e;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 9px;
   padding: 0 8px;
-  height: 36px;
+  height: 44px;
 }
 .bottom-chat-input-wrap:focus-within {
   border-color: var(--accent);
@@ -809,7 +834,7 @@ input:focus, select:focus {
   background: transparent !important;
   padding: 0 !important;
   height: 100%;
-  font-size: 13px;
+  font-size: 14px;
   min-width: 0;
 }
 .chat-target-pill {
@@ -823,10 +848,19 @@ input:focus, select:focus {
   flex-shrink: 0;
   cursor: pointer;
 }
-.chat-tool-btn, .chat-send-btn, .bottom-chat-bar .btn-ptt {
-  height: 36px;
-  padding: 0 10px;
-  font-size: 13px;
+.chat-tool-btn, .chat-send-btn {
+  height: 44px;
+  padding: 0 11px;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+.bottom-chat-bar .btn-ptt {
+  height: 44px;
+  min-width: 104px;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 700;
+  border-radius: 9px;
   flex-shrink: 0;
 }
 
