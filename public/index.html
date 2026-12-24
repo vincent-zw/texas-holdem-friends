@@ -177,7 +177,13 @@
       <div class="bet-slot">
         <div id="bet-wait-row" class="bet-wait-row">
           <span id="bet-wait-hint" class="bet-wait-hint">等待开局...</span>
-          <button type="button" id="btn-prefold" class="btn btn-prefold hidden">☐ 提前弃牌 · 轮到我自动弃牌</button>
+          <button type="button" id="btn-prefold" class="btn-prefold-bar hidden" role="switch" aria-checked="false">
+            <span class="prefold-text">
+              <strong id="prefold-label">提前弃牌</strong>
+              <small id="prefold-sub">轮到我时自动弃牌</small>
+            </span>
+            <span class="toggle-track"><span class="toggle-thumb"></span></span>
+          </button>
         </div>
         <div id="bet-controls" class="bet-controls hidden">
           <div class="bet-primary-row">

@@ -724,25 +724,78 @@ input:focus, select:focus {
   text-overflow: ellipsis;
   padding: 0 12px;
 }
-.btn-prefold {
+.btn-prefold-bar {
   width: 100%;
   height: 42px;
-  background: #1a2438;
-  border: 1px solid var(--border);
+  background: #172033;
+  border: 1px solid #2b3952;
   color: #cbd5e1;
   border-radius: 10px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  transition: background 0.18s, border-color 0.18s;
+}
+.btn-prefold-bar:hover {
+  background: #1e2a42;
+}
+.prefold-text {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.prefold-text strong {
   font-size: 14px;
   font-weight: 600;
-  padding: 0 14px;
+  color: #e2e8f0;
   white-space: nowrap;
 }
-.btn-prefold:hover {
-  background: #233049;
+.prefold-text small {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.btn-prefold.armed {
-  background: rgba(239, 68, 68, 0.22);
-  border-color: rgba(248, 113, 113, 0.75);
-  color: #fecaca;
+.toggle-track {
+  width: 40px;
+  height: 22px;
+  border-radius: 999px;
+  background: #334155;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  transition: background 0.2s;
+}
+.toggle-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  transition: transform 0.2s ease, background 0.2s;
+}
+.btn-prefold-bar.armed {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.55);
+}
+.btn-prefold-bar.armed .prefold-text strong {
+  color: #fca5a5;
+}
+.btn-prefold-bar.armed .prefold-text small {
+  color: #fca5a5;
+  opacity: 0.85;
+}
+.btn-prefold-bar.armed .toggle-track {
+  background: #ef4444;
+}
+.btn-prefold-bar.armed .toggle-thumb {
+  transform: translateX(18px);
+  background: #ffffff;
 }
 .bet-controls {
   width: 100%;
@@ -1161,104 +1214,264 @@ input:focus, select:focus {
   .seat[data-pos="8"] { left: 86%; top: 88%; }
 }
 
-/* ==================== STEALTH / 摸鱼办公伪装模式 ==================== */
+/* ==================== STEALTH / 摸鱼办公模式（暗色任务列表，非牌桌布局） ==================== */
 body.stealth-mode {
-  background: #f1f5f9;
-  color: #1e293b;
+  background: #181a1f;
+  color: #abb2bf;
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
 }
-body.stealth-mode .top-bar,
+body.stealth-mode .top-bar {
+  background: #1e2127;
+  border-bottom: 1px solid #2c313c;
+  padding: 5px 10px;
+  gap: 6px;
+}
+body.stealth-mode .room-title {
+  color: #d7dae0;
+  font-size: 13px;
+}
+body.stealth-mode .meta-badge,
+body.stealth-mode .pill-btn,
+body.stealth-mode .conn-badge {
+  background: transparent;
+  border: 1px solid #2c313c;
+  color: #7f8796;
+  font-size: 11px;
+}
+body.stealth-mode .top-right .btn-sm {
+  background: transparent !important;
+  border: 1px solid #2c313c !important;
+  color: #9da5b4 !important;
+  font-weight: 500;
+  padding: 3px 8px;
+  font-size: 12px;
+}
+body.stealth-mode .table-stage {
+  padding: 8px 10px !important;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+/* Ditch oval table completely -> structured top board + vertical player table */
+body.stealth-mode .poker-table {
+  width: 100%;
+  max-width: 760px;
+  height: 100% !important;
+  margin: 0 auto;
+  border-radius: 6px !important;
+  background: #181a1f;
+  border: none !important;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 8px;
+  overflow: hidden;
+}
+body.stealth-mode .table-center {
+  width: 100%;
+  max-width: 100%;
+  background: #21252b;
+  border: 1px solid #2c313c;
+  border-radius: 6px;
+  padding: 8px 10px;
+  gap: 6px;
+  flex-shrink: 0;
+  align-items: flex-start;
+  text-align: left;
+}
+body.stealth-mode .pot-box {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: #d7dae0;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+body.stealth-mode .side-pots,
+body.stealth-mode .status-banner {
+  background: transparent;
+  border: none;
+  padding: 0;
+  min-height: auto;
+  color: #7f8796;
+  font-size: 12px;
+}
+body.stealth-mode .community-cards {
+  min-height: 30px;
+  gap: 5px;
+  justify-content: flex-start;
+}
+/* Ordered player list instead of oval seats */
+body.stealth-mode .seats-layer {
+  position: static;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  pointer-events: auto;
+  padding-right: 2px;
+}
+body.stealth-mode .seat {
+  position: static !important;
+  transform: none !important;
+  width: 100% !important;
+  left: auto !important;
+  top: auto !important;
+}
+/* Hide empty seats so it looks like a clean active work roster */
+body.stealth-mode .seat:has(.seat-empty) {
+  display: none;
+}
+body.stealth-mode .seat-card {
+  background: #21252b;
+  border: 1px solid #2c313c;
+  border-left: 3px solid #2c313c;
+  border-radius: 6px;
+  padding: 7px 10px;
+  box-shadow: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  flex-wrap: wrap;
+}
+body.stealth-mode .seat-card.is-me {
+  background: #262b33;
+  border-left-color: #61afef;
+}
+body.stealth-mode .seat-card.is-turn {
+  border-color: #3e4756;
+  border-left-color: #61afef;
+  background: #282e38;
+  box-shadow: none;
+}
+body.stealth-mode .seat-card.is-winner {
+  border-left-color: #98c379;
+  box-shadow: none;
+}
+body.stealth-mode .role-chip,
+body.stealth-mode .seat-bet-pill {
+  position: static;
+  background: #2c313c;
+  color: #9da5b4;
+  border: none;
+  border-radius: 4px;
+  padding: 2px 5px;
+  font-size: 10px;
+  font-weight: 600;
+  order: 0;
+}
+body.stealth-mode .seat-name {
+  order: 1;
+  font-size: 13px;
+  color: #d7dae0;
+  min-width: 56px;
+  max-width: 100px;
+}
+body.stealth-mode .seat-cards-row {
+  order: 2;
+  margin: 0;
+  min-height: auto;
+  gap: 4px;
+}
+body.stealth-mode .seat-action-tag {
+  order: 3;
+  margin: 0;
+  background: #2c313c;
+  color: #9da5b4;
+  font-size: 11px;
+  padding: 2px 6px;
+}
+body.stealth-mode .seat-pending {
+  order: 4;
+  color: #61afef;
+  font-size: 11px;
+}
+body.stealth-mode .seat-chips {
+  order: 5;
+  margin-left: auto;
+  color: #abb2bf;
+  font-size: 13px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+/* Inline compact monospace cards (zero casino look) */
+body.stealth-mode .card,
+body.stealth-mode .card.sm,
+body.stealth-mode .seat-card.is-me .card.sm {
+  width: auto !important;
+  min-width: 34px;
+  height: 26px !important;
+  padding: 0 6px;
+  flex-direction: row;
+  gap: 2px;
+  background: #2c313c;
+  color: #d7dae0;
+  border: 1px solid #3e4451;
+  box-shadow: none;
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+body.stealth-mode .card .rank,
+body.stealth-mode .card .suit,
+body.stealth-mode .card.sm .rank,
+body.stealth-mode .card.sm .suit,
+body.stealth-mode .seat-card.is-me .card.sm .rank,
+body.stealth-mode .seat-card.is-me .card.sm .suit {
+  font-size: 13px !important;
+  line-height: 1;
+}
+body.stealth-mode .card.red {
+  color: #e06c75;
+}
+body.stealth-mode .card.back {
+  background: #1e2127;
+  border: 1px solid #2c313c;
+}
+body.stealth-mode .card.back::after {
+  content: "--";
+  color: #5c6370;
+  font-size: 11px;
+}
+body.stealth-mode .card.slot {
+  background: #181a1f;
+  border: 1px dashed #2c313c;
+}
+body.stealth-mode .seat-bubble,
+body.stealth-mode .seat-bubble.is-voice {
+  position: static;
+  transform: none;
+  order: 6;
+  width: 100%;
+  max-width: 100%;
+  background: #181a1f;
+  color: #9da5b4;
+  border: 1px solid #2c313c;
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: none;
+  animation: none;
+}
+body.stealth-mode .seat-bubble::after,
+body.stealth-mode .seat-bubble.is-voice::after {
+  display: none;
+}
+/* Muted office bottom bar & controls */
 body.stealth-mode .action-bar,
 body.stealth-mode .modal-card,
 body.stealth-mode .log-drawer,
 body.stealth-mode .emote-tray,
 body.stealth-mode .raise-panel {
-  background: #ffffff;
-  border-color: #cbd5e1;
-  color: #1e293b;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
-}
-body.stealth-mode .poker-table {
-  border-radius: 10px;
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  box-shadow: none;
-}
-body.stealth-mode .pot-box {
-  background: #f8fafc;
-  border: 1px solid #cbd5e1;
-  color: #334155;
-  border-radius: 6px;
-  font-weight: 600;
-}
-body.stealth-mode .side-pots,
-body.stealth-mode .status-banner {
-  background: #f8fafc;
-  color: #475569;
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
-}
-body.stealth-mode .seat-empty {
-  background: #f8fafc;
-  border: 1px dashed #cbd5e1;
-  color: #94a3b8;
-  border-radius: 6px;
-}
-body.stealth-mode .seat-card {
-  background: #f8fafc;
-  border: 1px solid #cbd5e1;
-  color: #1e293b;
-  box-shadow: none;
-  border-radius: 6px;
-}
-body.stealth-mode .seat-card.is-me {
-  border-color: #64748b;
-  background: #f1f5f9;
-}
-body.stealth-mode .seat-card.is-turn {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
-}
-body.stealth-mode .seat-card.is-winner {
-  border-color: #0f766e;
-  box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.2);
-}
-body.stealth-mode .seat-chips {
-  color: #334155;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-body.stealth-mode .seat-action-tag,
-body.stealth-mode .seat-bet-pill,
-body.stealth-mode .role-chip,
-body.stealth-mode .meta-badge,
-body.stealth-mode .pill-btn,
-body.stealth-mode .conn-badge {
-  background: #e2e8f0;
-  color: #334155;
-  border-color: #cbd5e1;
-}
-body.stealth-mode .card {
-  background: #f8fafc;
-  color: #1e293b;
-  border: 1px solid #cbd5e1;
-  box-shadow: none;
-  border-radius: 4px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-body.stealth-mode .card.red {
-  color: #7c2d12;
-}
-body.stealth-mode .card.back {
-  background: #e2e8f0;
-  border: 1px solid #cbd5e1;
-}
-body.stealth-mode .card.back::after {
-  content: "--";
-  color: #94a3b8;
-  font-size: 11px;
-}
-body.stealth-mode .card.slot {
-  background: #f8fafc;
-  border: 1px dashed #cbd5e1;
+  background: #1e2127;
+  border-color: #2c313c;
+  color: #abb2bf;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
 }
 body.stealth-mode .btn,
 body.stealth-mode .btn-primary,
@@ -1266,21 +1479,26 @@ body.stealth-mode .btn-gold,
 body.stealth-mode .btn-danger,
 body.stealth-mode .btn-accent,
 body.stealth-mode .btn-ghost,
-body.stealth-mode .btn-ptt,
-body.stealth-mode .btn-prefold {
-  background: #f1f5f9;
-  color: #1e293b;
-  border: 1px solid #cbd5e1;
+body.stealth-mode .btn-ptt {
+  background: #282c34;
+  color: #d7dae0;
+  border: 1px solid #3b4048;
 }
 body.stealth-mode .btn-primary {
-  background: #e2e8f0;
-  font-weight: 700;
+  background: #2c3645;
+  border-color: #4b5a70;
+  color: #d7dae0;
 }
-body.stealth-mode .btn-prefold.armed,
-body.stealth-mode .btn-ptt.recording {
-  background: #dbeafe;
-  border-color: #3b82f6;
-  color: #1e3a8a;
+body.stealth-mode .btn-prefold-bar {
+  background: #21252b;
+  border-color: #2c313c;
+}
+body.stealth-mode .btn-prefold-bar.armed {
+  background: #2a2428;
+  border-color: #5c3a40;
+}
+body.stealth-mode .btn-prefold-bar.armed .toggle-track {
+  background: #61afef;
 }
 body.stealth-mode .bottom-chat-input-wrap,
 body.stealth-mode input[type="text"],
@@ -1289,24 +1507,11 @@ body.stealth-mode select,
 body.stealth-mode .emote-btn,
 body.stealth-mode .list-row,
 body.stealth-mode .bet-wait-hint {
-  background: #f8fafc;
-  border-color: #cbd5e1;
-  color: #1e293b;
+  background: #181a1f;
+  border-color: #2c313c;
+  color: #abb2bf;
 }
-body.stealth-mode .seat-bubble,
-body.stealth-mode .seat-bubble.is-voice {
-  background: #ffffff;
-  color: #334155;
-  border: 1px solid #94a3b8;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
-}
-body.stealth-mode .seat-bubble::after,
-body.stealth-mode .seat-bubble.is-voice::after {
-  border-top-color: #94a3b8;
-}
-body.stealth-mode .hand-hint {
-  color: #475569;
-}
+body.stealth-mode .hand-hint,
 body.stealth-mode .emote-tray-header {
-  color: #334155;
+  color: #9da5b4;
 }

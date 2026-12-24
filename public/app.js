@@ -1317,9 +1317,9 @@
       $('btn-prefold').classList.toggle('hidden', !canPreFold);
       $('bet-wait-hint').classList.toggle('hidden', canPreFold);
       $('btn-prefold').classList.toggle('armed', isPreFolded);
-      $('btn-prefold').textContent = isPreFolded
-        ? '☑ 已选提前弃牌 · 点击取消'
-        : '☐ 提前弃牌 · 轮到我自动弃牌';
+      $('btn-prefold').setAttribute('aria-checked', String(isPreFolded));
+      $('prefold-label').textContent = isPreFolded ? '已开启提前弃牌' : '提前弃牌';
+      $('prefold-sub').textContent = isPreFolded ? '轮到我自动弃牌 · 点此取消' : '轮到我时自动弃牌';
     }
 
     // Live-refresh open modals
