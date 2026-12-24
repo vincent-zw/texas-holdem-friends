@@ -1052,7 +1052,8 @@
             <button class="btn btn-xs btn-primary" data-add1k="${p.id}">+1000</button>
             <button class="btn btn-xs btn-ghost" data-custom-chip="${p.id}">调码</button>
             ${!isSelf ? `<button class="btn btn-xs btn-ghost" data-transfer="${p.id}">转管理</button>` : ''}
-            ${!isSelf ? `<button class="btn btn-xs btn-danger" data-kick="${p.id}">踢出</button>` : ''}
+            ${!isSelf ? `<button class="btn btn-xs btn-gold" data-kick-keep="${p.id}">踢出(留码)</button>` : ''}
+            ${!isSelf ? `<button class="btn btn-xs btn-danger" data-kick-drop="${p.id}">清零移除</button>` : ''}
           </div>
         </div>`;
       })
@@ -1096,11 +1097,22 @@
       });
     });
 
-    $('admin-players-list').querySelectorAll('[data-kick]').forEach((btn) => {
+    $('admin-players-list').querySelectorAll('[data-kick-keep]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        if (!confirm('确定将该玩家移出房间吗？')) return;
-        socket.emit('admin_kick', { targetPlayerId: btn.dataset.kick }, (res) => {
-          if (!res?.ok) showToast(res?.error || '踢出失败', 'error');
+        if (!confirm('确定将该玩家请离牌桌吗？（会保留他的筹码和账本，下次用原昵称进来可继续）')) return;
+        socket.emit('admin_kick', { targetPlayerId: btn.dataset.kickKeep, keepChips: true }, (res) => {
+          if (!res?.ok) showToast(res?.error || '操作失败', 'error');
+          else showToast('已请离牌桌并保留其筹码', 'info');
+        });
+      });
+    });
+
+    $('admin-players-list').querySelectorAll('[data-kick-drop]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!confirm('警告：彻底移除会清除该玩家的筹码和账本记录，确定吗？（如只需请离请点「踢出(留码)」）')) return;
+        socket.emit('admin_kick', { targetPlayerId: btn.dataset.kickDrop, keepChips: false }, (res) => {
+          if (!res?.ok) showToast(res?.error || '移除失败', 'error');
+          else showToast('已彻底移除该玩家', 'warn');
         });
       });
     });

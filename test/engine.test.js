@@ -213,3 +213,25 @@ test('Same-name device switch reclaims seat/chips seamlessly when offline or wit
   assert.equal(res2.player.chips, 2350);
   assert.equal(res2.tookOver, true);
 });
+
+test('Admin kick with keepChips preserves chips/ledger and allows player to rejoin and continue', () => {
+  const room = new PokerRoom({ id: 'TEST07', defaultBuyIn: 1000 });
+  const { player: admin } = room.addPlayer({ name: '房主', socketId: 's1', isAdmin: true });
+  const { player: bob } = room.addPlayer({ name: '小李', socketId: 's2' });
+  bob.chips = 1650;
+
+  // Kick with keepChips = true -> stands up & disconnects, but keeps chips & ledger
+  const kickRes = room.kickPlayer(admin.id, bob.id, { keepChips: true });
+  assert.equal(kickRes.keepChips, true);
+  assert.equal(bob.seat, null);
+  assert.equal(bob.connected, false);
+  assert.equal(bob.chips, 1650);
+  assert.ok(room.players.has(bob.id));
+
+  // Bob rejoins later with same nickname -> automatically seated again with his 1650 chips
+  const rejoinRes = room.addPlayer({ name: '小李', socketId: 's2_new' });
+  assert.equal(rejoinRes.player.id, bob.id);
+  assert.equal(rejoinRes.player.chips, 1650);
+  assert.notEqual(rejoinRes.player.seat, null);
+  assert.equal(rejoinRes.player.sittingOut, false);
+});

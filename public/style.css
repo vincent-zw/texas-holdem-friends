@@ -534,6 +534,52 @@ input:focus, select:focus {
 .seat-bubble.is-voice::after {
   border-top-color: #dcfce7;
 }
+/* Top seats (pos 4 & 5): pop bubbles BELOW the seat so top-bar never clips them */
+.seat[data-pos="4"] .seat-bubble,
+.seat[data-pos="5"] .seat-bubble {
+  bottom: auto;
+  top: calc(100% + 8px);
+}
+.seat[data-pos="4"] .seat-bubble::after,
+.seat[data-pos="5"] .seat-bubble::after {
+  top: auto;
+  bottom: 100%;
+  border-top-color: transparent;
+  border-bottom-color: #fef9c3;
+}
+.seat[data-pos="4"] .seat-bubble.is-voice::after,
+.seat[data-pos="5"] .seat-bubble.is-voice::after {
+  border-top-color: transparent;
+  border-bottom-color: #dcfce7;
+}
+/* Left-edge seats (pos 1, 2, 3): keep bubbles anchored inside left viewport edge */
+.seat[data-pos="1"] .seat-bubble,
+.seat[data-pos="2"] .seat-bubble,
+.seat[data-pos="3"] .seat-bubble {
+  left: 0;
+  transform: none;
+}
+.seat[data-pos="1"] .seat-bubble::after,
+.seat[data-pos="2"] .seat-bubble::after,
+.seat[data-pos="3"] .seat-bubble::after {
+  left: 22px;
+  transform: none;
+}
+/* Right-edge seats (pos 6, 7, 8): keep bubbles anchored inside right viewport edge */
+.seat[data-pos="6"] .seat-bubble,
+.seat[data-pos="7"] .seat-bubble,
+.seat[data-pos="8"] .seat-bubble {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.seat[data-pos="6"] .seat-bubble::after,
+.seat[data-pos="7"] .seat-bubble::after,
+.seat[data-pos="8"] .seat-bubble::after {
+  left: auto;
+  right: 22px;
+  transform: none;
+}
 .btn-ptt {
   background: #1e293b;
   color: #f8fafc;

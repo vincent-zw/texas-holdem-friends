@@ -132,7 +132,14 @@ class PokerRoom {
         sameNamePlayer.socketId && sameNamePlayer.socketId !== socketId ? sameNamePlayer.socketId : null;
       sameNamePlayer.connected = true;
       sameNamePlayer.socketId = socketId;
-      this.log(`${cleanName} 已切换设备重新接管座位`);
+      if (sameNamePlayer.seat === null) {
+        const emptySeat = this.findFirstEmptySeat();
+        if (emptySeat !== null) {
+          sameNamePlayer.seat = emptySeat;
+          sameNamePlayer.sittingOut = false;
+        }
+      }
+      this.log(`${cleanName} 已重新回到房间${sameNamePlayer.seat !== null ? `（${sameNamePlayer.seat + 1}号位，筹码 ${sameNamePlayer.chips}）` : ''}`);
       return { player: sameNamePlayer, reconnected: true, tookOver: true, previousSocketId };
     }
 
@@ -345,7 +352,7 @@ class PokerRoom {
     }
   }
 
-  kickPlayer(adminId, targetPlayerId) {
+  kickPlayer(adminId, targetPlayerId, { keepChips = true } = {}) {
     const admin = this._requireAdmin(adminId);
     if (adminId === targetPlayerId) throw new Error('不能踢出自己');
     const target = this.players.get(targetPlayerId);
@@ -355,10 +362,22 @@ class PokerRoom {
       this.handleAction(target.id, 'fold');
     }
     this.rebuyRequests = this.rebuyRequests.filter((r) => r.playerId !== target.id);
+
+    const prevSocketId = target.socketId;
+    if (keepChips) {
+      target.seat = null;
+      target.sittingOut = true;
+      target.connected = false;
+      target.socketId = null;
+      target.preFold = false;
+      this.log(`管理员 ${admin.name} 将 ${target.name} 请离了牌桌（已保留筹码 ${target.chips}，可随时重进）`);
+      return { target, prevSocketId, keepChips: true };
+    }
+
     this.players.delete(target.id);
     this.tokenToPlayerId.delete(target.token);
-    this.log(`管理员 ${admin.name} 将 ${target.name} 移出了房间`);
-    return target;
+    this.log(`管理员 ${admin.name} 将 ${target.name} 彻底移出了房间`);
+    return { target, prevSocketId, keepChips: false };
   }
 
   transferAdmin(adminId, targetPlayerId) {

@@ -310,17 +310,23 @@ io.on('connection', (socket) => {
     });
   });
 
-  socket.on('admin_kick', ({ targetPlayerId } = {}, cb) => {
+  socket.on('admin_kick', ({ targetPlayerId, keepChips = true } = {}, cb) => {
     safeReply(cb, () => {
       const { room, playerId } = getContext();
-      const target = room.kickPlayer(playerId, targetPlayerId);
-      if (target && target.socketId) {
-        io.to(target.socketId).emit('kicked', { message: '你已被管理员移出房间' });
-        const targetSocket = io.sockets.sockets.get(target.socketId);
+      const { prevSocketId, keepChips: kept } = room.kickPlayer(playerId, targetPlayerId, {
+        keepChips: keepChips !== false
+      });
+      if (prevSocketId) {
+        io.to(prevSocketId).emit('kicked', {
+          message: kept
+            ? '你已被管理员请离牌桌（你的筹码和账本已保留，输原昵称可随时回来）'
+            : '你已被管理员彻底移出房间'
+        });
+        const targetSocket = io.sockets.sockets.get(prevSocketId);
         if (targetSocket) targetSocket.leave(room.id);
       }
       broadcastRoom(room);
-      return {};
+      return { keepChips: kept };
     });
   });
 
