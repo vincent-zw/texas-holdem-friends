@@ -271,6 +271,11 @@
     e.preventDefault();
     const [sb, bb] = $('create-blinds').value.split('/').map(Number);
     const playerName = $('create-name').value.trim();
+    const pin = $('create-pin').value.trim();
+    if (pin && !/^\d{3}$/.test(pin)) {
+      showToast('个人密码请填写 3 位数字（或留空）', 'warn');
+      return;
+    }
     const roomName = $('create-room-name').value.trim();
     const defaultBuyIn = Number($('create-buyin').value) || 1000;
     const password = $('create-password').value.trim();
@@ -280,6 +285,7 @@
       'create_room',
       {
         playerName,
+        pin,
         roomName,
         smallBlind: sb,
         bigBlind: bb,
@@ -307,12 +313,17 @@
     e.preventDefault();
     const roomId = $('join-room-id').value.trim().toUpperCase();
     const playerName = $('join-name').value.trim();
+    const pin = $('join-pin').value.trim();
+    if (pin && !/^\d{3}$/.test(pin)) {
+      showToast('个人密码请填写 3 位数字（或留空）', 'warn');
+      return;
+    }
     const password = $('join-password').value.trim();
     const existing = loadSession();
     const token = existing && existing.roomId === roomId ? existing.token : undefined;
 
     function submitJoin(allowTakeover = false) {
-      socket.emit('join_room', { roomId, playerName, password, token, allowTakeover }, (res) => {
+      socket.emit('join_room', { roomId, playerName, pin, password, token, allowTakeover }, (res) => {
         if (!res || !res.ok) {
           if (res?.code === 'NAME_IN_USE_ONLINE' && !allowTakeover) {
             if (confirm(res.error)) {

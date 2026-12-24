@@ -106,7 +106,12 @@ class PokerRoom {
     return ['preflop', 'flop', 'turn', 'river'].includes(this.phase);
   }
 
-  addPlayer({ name, socketId, token, isAdmin = false, buyIn, allowTakeover = false }) {
+  addPlayer({ name, socketId, token, pin = '', isAdmin = false, buyIn, allowTakeover = false }) {
+    const cleanPin = String(pin || '').trim();
+    if (cleanPin && !/^\d{3}$/.test(cleanPin)) {
+      throw new Error('个人密码请填写 3 位数字（或留空不设）');
+    }
+
     // 1. Reconnect by token
     if (token && this.tokenToPlayerId.has(token)) {
       const existing = this.players.get(this.tokenToPlayerId.get(token));
@@ -117,6 +122,9 @@ class PokerRoom {
         if (name && name.trim()) {
           existing.name = name.trim().slice(0, 16);
         }
+        if (cleanPin && !existing.pin) {
+          existing.pin = cleanPin;
+        }
         return { player: existing, reconnected: true, tookOver: false, previousSocketId };
       }
     }
@@ -126,7 +134,17 @@ class PokerRoom {
     // 2. Reclaim / takeover by exact same nickname (e.g. switching browser or phone -> iPad)
     const sameNamePlayer = [...this.players.values()].find((p) => p.name === cleanName);
     if (sameNamePlayer) {
-      if (sameNamePlayer.connected && !allowTakeover) {
+      if (sameNamePlayer.pin) {
+        if (cleanPin !== sameNamePlayer.pin) {
+          const err = new Error(
+            cleanPin
+              ? `「${cleanName}」的 3 位个人密码不正确，无法接管`
+              : `「${cleanName}」已设 3 位个人密码，请在昵称旁输入正确密码`
+          );
+          err.code = 'PIN_REQUIRED';
+          throw err;
+        }
+      } else if (sameNamePlayer.connected && !allowTakeover) {
         const err = new Error(`房间里已有在线的「${cleanName}」，是否顶掉旧设备并接管原座位和筹码？`);
         err.code = 'NAME_IN_USE_ONLINE';
         throw err;
@@ -155,6 +173,7 @@ class PokerRoom {
     const player = {
       id: playerId,
       token: playerToken,
+      pin: cleanPin,
       name: cleanName,
       seat,
       chips: initialChips,
@@ -446,7 +465,9 @@ class PokerRoom {
   // ==================== HAND LIFECYCLE ====================
 
   getEligiblePlayersForNextHand() {
-    return this.getSeatedPlayers().filter((p) => !p.sittingOut && p.chips + p.pendingRebuy > 0);
+    return this.getSeatedPlayers().filter(
+      (p) => p.connected && !p.sittingOut && p.chips + p.pendingRebuy > 0
+    );
   }
 
   startHand() {
@@ -609,7 +630,7 @@ class PokerRoom {
     return p.preFold;
   }
 
-  handleTurnTimeout(playerId) {
+  handleTurnTimeout(playerId, { offline = false } = {}) {
     if (!this.isHandActive() || this.turnSeat === null) return null;
     const player = this.players.get(playerId);
     if (!player || player.seat !== this.turnSeat) return null;
@@ -618,11 +639,15 @@ class PokerRoom {
     const action = toCall === 0 ? 'check' : 'fold';
     const actionLabel = action === 'check' ? '自动过牌' : '自动弃牌';
 
-    // Sit player out for subsequent hands until they explicitly click "回到座位"
-    player.sittingOut = true;
-    this.log(`⏱ ${player.name} 超时未操作，系统已${actionLabel}，下局将暂离直至本人点击「回到座位」`);
+    // Sit player out for subsequent hands if timed out while online; offline players are already skipped next hand
+    if (!offline) {
+      player.sittingOut = true;
+      this.log(`⏱ ${player.name} 超时未操作，系统已${actionLabel}，下局将暂离直至本人点击「回到座位」`);
+    } else {
+      this.log(`⏱ ${player.name} 已离线，系统已${actionLabel}`);
+    }
     const res = this.handleAction(player.id, action);
-    return { action, actionLabel, playerName: player.name, ...res };
+    return { action, actionLabel, playerName: player.name, offline, ...res };
   }
 
   _processAutoPreFolds() {

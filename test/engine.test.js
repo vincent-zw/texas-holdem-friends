@@ -249,3 +249,39 @@ test('Turn timeout auto-folds when facing a bet and sets player sittingOut for n
   assert.equal(actor.folded, true);
   assert.equal(actor.sittingOut, true);
 });
+
+test('3-digit personal PIN protects nickname from unauthorized takeover', () => {
+  const room = new PokerRoom({ id: 'TEST09', defaultBuyIn: 1000 });
+  const { player: aa } = room.addPlayer({ name: 'AA', socketId: 's1', pin: '668', isAdmin: true });
+  aa.chips = 1880;
+
+  // Someone else tries to join as AA without PIN or wrong PIN -> blocked!
+  assert.throws(
+    () => room.addPlayer({ name: 'AA', socketId: 's2', pin: '', allowTakeover: true }),
+    (err) => err.code === 'PIN_REQUIRED'
+  );
+  assert.throws(
+    () => room.addPlayer({ name: 'AA', socketId: 's2', pin: '123', allowTakeover: true }),
+    (err) => err.code === 'PIN_REQUIRED'
+  );
+
+  // Correct 3-digit PIN reclaims seat & chips cleanly
+  const ok = room.addPlayer({ name: 'AA', socketId: 's3', pin: '668' });
+  assert.equal(ok.player.id, aa.id);
+  assert.equal(ok.player.chips, 1880);
+  assert.equal(ok.tookOver, true);
+});
+
+test('Disconnected players are skipped in new hands so table never waits for offline users', () => {
+  const room = new PokerRoom({ id: 'TEST10', defaultBuyIn: 1000 });
+  const { player: p1 } = room.addPlayer({ name: 'A', socketId: 's1', isAdmin: true });
+  const { player: p2 } = room.addPlayer({ name: 'B', socketId: 's2' });
+  const { player: p3 } = room.addPlayer({ name: 'C', socketId: 's3' });
+
+  // C goes offline before next hand
+  room.markDisconnected(p3.id, 's3');
+  room.startHand();
+  assert.equal(room.handParticipants.has(p1.id), true);
+  assert.equal(room.handParticipants.has(p2.id), true);
+  assert.equal(room.handParticipants.has(p3.id), false);
+});

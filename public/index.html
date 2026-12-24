@@ -34,9 +34,15 @@
 
       <!-- Create Room Form -->
       <form id="create-form" class="form-panel">
-        <div class="field">
-          <label>你的昵称（房主 / 管理员）</label>
-          <input type="text" id="create-name" maxlength="16" placeholder="例如：老王" required />
+        <div class="field-row" style="grid-template-columns: 1.5fr 1fr;">
+          <div class="field">
+            <label>你的昵称（房主 / 管理员）</label>
+            <input type="text" id="create-name" maxlength="16" placeholder="例如：老王" required />
+          </div>
+          <div class="field">
+            <label>个人密码（可选）</label>
+            <input type="text" id="create-pin" maxlength="3" inputmode="numeric" pattern="\d{3}" placeholder="3位数字防顶号" />
+          </div>
         </div>
         <div class="field">
           <label>房间名称</label>
@@ -74,9 +80,15 @@
           <label>房间号</label>
           <input type="text" id="join-room-id" maxlength="8" placeholder="6位房间号，如 A3K9P2" required style="text-transform: uppercase;" />
         </div>
-        <div class="field">
-          <label>你的昵称</label>
-          <input type="text" id="join-name" maxlength="16" placeholder="例如：小李" required />
+        <div class="field-row" style="grid-template-columns: 1.5fr 1fr;">
+          <div class="field">
+            <label>你的昵称</label>
+            <input type="text" id="join-name" maxlength="16" placeholder="例如：小李" required />
+          </div>
+          <div class="field">
+            <label>个人密码（可选）</label>
+            <input type="text" id="join-pin" maxlength="3" inputmode="numeric" pattern="\d{3}" placeholder="3位数字防顶号" />
+          </div>
         </div>
         <div class="field">
           <label>房间密码（如房主设置了密码）</label>

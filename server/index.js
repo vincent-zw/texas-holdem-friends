@@ -58,27 +58,37 @@ function clearTurnTimer(room) {
   room.turnDeadline = null;
 }
 
+const OFFLINE_GRACE_SEC = 15;
+
 function syncTurnTimer(room) {
   clearTurnTimer(room);
-  if (!rooms.has(room.id) || !room.isHandActive() || room.turnSeat === null || !room.turnTimeoutSec) {
+  if (!rooms.has(room.id) || !room.isHandActive() || room.turnSeat === null) {
     return;
   }
   const actor = room.getPlayerBySeat(room.turnSeat);
   if (!actor) return;
 
+  const isOffline = !actor.connected;
+  const timeoutSec = isOffline ? OFFLINE_GRACE_SEC : room.turnTimeoutSec;
+  if (!timeoutSec) return;
+
   const actorId = actor.id;
-  const ms = room.turnTimeoutSec * 1000;
+  const ms = timeoutSec * 1000;
   room.turnDeadline = Date.now() + ms;
 
   const entry = roomTimers.get(room.id) || {};
   entry.turnTimer = setTimeout(() => {
     try {
       if (!rooms.has(room.id)) return;
-      const res = room.handleTurnTimeout(actorId);
+      const currentActor = room.players.get(actorId);
+      const stillOffline = currentActor ? !currentActor.connected : isOffline;
+      const res = room.handleTurnTimeout(actorId, { offline: stillOffline });
       if (!res) return;
       io.to(room.id).emit('toast', {
         type: 'warn',
-        message: `⏱ ${res.playerName} 超时未操作，已${res.actionLabel}并暂离`
+        message: stillOffline
+          ? `⏱ ${res.playerName} 已离线，系统已${res.actionLabel}`
+          : `⏱ ${res.playerName} 超时未操作，已${res.actionLabel}并暂离`
       });
       if (res.handEnded) {
         clearTurnTimer(room);
@@ -194,6 +204,7 @@ io.on('connection', (socket) => {
         name: payload.playerName || '房主',
         socketId: socket.id,
         token: payload.token,
+        pin: payload.pin || '',
         isAdmin: true
       });
 
@@ -222,6 +233,7 @@ io.on('connection', (socket) => {
         name: payload.playerName || '玩家',
         socketId: socket.id,
         token: payload.token,
+        pin: payload.pin || '',
         allowTakeover: Boolean(payload.allowTakeover)
       });
 
@@ -237,6 +249,10 @@ io.on('connection', (socket) => {
       currentRoomId = roomId;
       currentPlayerId = player.id;
       socket.join(roomId);
+      // If this player reconnected while it's their turn, restore normal turn timeout
+      if (room.isHandActive() && player.seat === room.turnSeat) {
+        syncTurnTimer(room);
+      }
       broadcastRoom(room);
 
       return { roomId, playerId: player.id, token: player.token, reconnected, tookOver };
@@ -547,6 +563,11 @@ io.on('connection', (socket) => {
     if (!room) return;
     const changed = room.markDisconnected(currentPlayerId, socket.id);
     if (changed) {
+      // If the currently acting player just disconnected, switch to short 15s offline grace timer
+      const p = room.players.get(currentPlayerId);
+      if (room.isHandActive() && p && p.seat === room.turnSeat) {
+        syncTurnTimer(room);
+      }
       broadcastRoom(room);
     }
   });
