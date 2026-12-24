@@ -17,9 +17,17 @@
     '这手牌有点东西',
     '给个面子，过牌吧',
     '敢不敢 All-in？',
-    '这都能河杀？！',
+    '这都能河杀？！😱',
     '老板大气，谢谢筹码',
-    '我信你个鬼 😂'
+    '我信你个鬼 😂',
+    '演，接着演 🎭',
+    '又在偷鸡了是吧？',
+    '别装了，肯定有货',
+    '这把你必输！',
+    '手下留情啊大哥',
+    '接招！看你跟不跟',
+    '天牌是吧，惹不起',
+    '快补码，别跑！💰'
   ];
 
   const SELF_PHRASES = [
@@ -29,8 +37,16 @@
     '我先想想，别催',
     '别逼我 All-in',
     '这牌怎么玩啊',
-    '补码继续干！',
-    '溜了溜了 🏃'
+    '补码继续干！💪',
+    '溜了溜了 🏃',
+    '求来张好牌 🙏',
+    '绝杀！爽！🔥',
+    '心态崩了 😭',
+    '先苟一波，不跟了',
+    '我就看看，不说话',
+    '发牌员针对我吧？',
+    '今晚必须翻本！',
+    '哈哈哈哈笑死我了'
   ];
 
   let state = null;
@@ -407,7 +423,7 @@
       recordTimer = null;
     }
     pttBtn.classList.remove('recording', 'canceling');
-    pttBtn.textContent = '🎙️ 按住说话';
+    pttBtn.textContent = '🎙️ 按住';
   }
 
   function stopMicStream() {
@@ -585,12 +601,27 @@
     });
   }
 
-  // ==================== EMOTE / QUICK PHRASE MODAL ====================
-  function openEmoteModal(player) {
+  // ==================== NON-BLOCKING EMOTE TRAY & BOTTOM CHAT ====================
+  function setChatTarget(player) {
+    if (!player || !state?.me || player.id === state.me.id) {
+      emoteTargetId = null;
+      $('chat-target-pill').classList.add('hidden');
+      $('chat-target-pill').textContent = '';
+      $('bottom-chat-input').placeholder = '输入聊天飘桌面...';
+    } else {
+      emoteTargetId = player.id;
+      $('chat-target-pill').textContent = `@${player.name} ✕`;
+      $('chat-target-pill').classList.remove('hidden');
+      $('bottom-chat-input').placeholder = `向 ${player.name} 喊话...`;
+    }
+  }
+
+  function openEmoteTray(player) {
     if (!state || !state.me) return;
-    emoteTargetId = player.id;
-    const isSelf = player.id === state.me.id;
-    $('emote-modal-title').textContent = isSelf ? '发自言自语常用语' : `向 ${player.name} 喊话`;
+    $('raise-panel').classList.add('hidden');
+    const isSelf = !player || player.id === state.me.id;
+    setChatTarget(isSelf ? null : player);
+    $('emote-tray-title').textContent = isSelf ? '快捷常用语（不挡桌面）' : `向 ${player.name} 喊话`;
     const phrases = isSelf ? SELF_PHRASES : OTHER_PHRASES;
     $('emote-phrase-grid').innerHTML = phrases
       .map((txt) => `<button type="button" class="emote-btn" data-phrase="${escapeHtml(txt)}">${escapeHtml(txt)}</button>`)
@@ -600,22 +631,42 @@
         sendEmote(btn.dataset.phrase);
       });
     });
-    $('emote-custom-input').value = '';
-    openModal('emote-modal');
+    $('emote-tray').classList.remove('hidden');
+  }
+
+  function closeEmoteTray() {
+    $('emote-tray').classList.add('hidden');
   }
 
   function sendEmote(text) {
     const clean = String(text || '').trim();
     if (!clean) return;
     socket.emit('send_emote', { targetPlayerId: emoteTargetId, text: clean }, (res) => {
-      if (!res?.ok) showToast(res?.error || '发送失败', 'error');
-      else closeModal('emote-modal');
+      if (!res?.ok) {
+        showToast(res?.error || '发送失败', 'error');
+      } else {
+        closeEmoteTray();
+        $('bottom-chat-input').value = '';
+        setChatTarget(null);
+      }
     });
   }
 
-  $('emote-custom-form').addEventListener('submit', (e) => {
+  $('btn-toggle-emote').addEventListener('click', () => {
+    if (!$('emote-tray').classList.contains('hidden')) {
+      closeEmoteTray();
+    } else {
+      openEmoteTray(null);
+    }
+  });
+
+  $('btn-close-emote-tray').addEventListener('click', () => closeEmoteTray());
+
+  $('chat-target-pill').addEventListener('click', () => setChatTarget(null));
+
+  $('bottom-chat-form').addEventListener('submit', (e) => {
     e.preventDefault();
-    sendEmote($('emote-custom-input').value);
+    sendEmote($('bottom-chat-input').value);
   });
 
   // ==================== BETTING CONTROLS ====================
@@ -640,6 +691,7 @@
   });
 
   $('btn-toggle-raise').addEventListener('click', () => {
+    closeEmoteTray();
     $('raise-panel').classList.toggle('hidden');
     if (!$('raise-panel').classList.contains('hidden')) {
       syncRaiseValue($('raise-input').value);
@@ -1146,7 +1198,7 @@
     $('seats-layer').querySelectorAll('[data-player-id]').forEach((el) => {
       el.addEventListener('click', () => {
         const target = state.players.find((pl) => pl.id === el.dataset.playerId);
-        if (target) openEmoteModal(target);
+        if (target) openEmoteTray(target);
       });
     });
 

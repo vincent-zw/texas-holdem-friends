@@ -661,10 +661,10 @@ input:focus, select:focus {
   flex-shrink: 0;
   background: var(--surface);
   border-top: 1px solid var(--border);
-  padding: 8px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  padding: 6px 12px calc(8px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   z-index: 25;
 }
 .action-bar-info {
@@ -672,7 +672,7 @@ input:focus, select:focus {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 36px;
+  min-height: 30px;
   flex-wrap: nowrap;
 }
 .hand-hint {
@@ -696,7 +696,7 @@ input:focus, select:focus {
 .seat-controls .btn { white-space: nowrap; flex-shrink: 0; }
 
 .bet-slot {
-  height: 48px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -780,24 +780,101 @@ input:focus, select:focus {
   cursor: pointer;
 }
 
-.emote-modal-card {
-  max-width: 400px;
+.bottom-chat-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 600px;
+  width: 100%;
+  margin: 0 auto;
+  height: 36px;
+}
+.bottom-chat-input-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: #0b111e;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 8px;
+  height: 36px;
+}
+.bottom-chat-input-wrap:focus-within {
+  border-color: var(--accent);
+}
+.bottom-chat-input-wrap input {
+  border: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+  height: 100%;
+  font-size: 13px;
+  min-width: 0;
+}
+.chat-target-pill {
+  background: rgba(234, 179, 8, 0.18);
+  color: #fde047;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.chat-tool-btn, .chat-send-btn, .bottom-chat-bar .btn-ptt {
+  height: 36px;
+  padding: 0 10px;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.emote-tray {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  width: min(520px, calc(100% - 16px));
+  max-height: 210px;
+  background: rgba(15, 23, 42, 0.96);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px 10px 10px;
+  box-shadow: 0 -8px 26px rgba(0, 0, 0, 0.55);
+  z-index: 38;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.emote-tray-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gold);
 }
 .emote-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 6px;
+  overflow-y: auto;
+  max-height: 162px;
 }
 .emote-btn {
   background: #0b111e;
   border: 1px solid var(--border);
   color: var(--text);
-  border-radius: 10px;
-  padding: 11px 10px;
-  font-size: 14px;
+  border-radius: 8px;
+  padding: 8px 8px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: border-color 0.15s, background 0.15s;
 }
 .emote-btn:hover, .emote-btn:active {
@@ -969,40 +1046,61 @@ input:focus, select:focus {
     padding: 2px 5px;
   }
   .table-stage {
-    padding: 38px 8px 54px;
+    padding: 34px 6px 46px;
   }
   .poker-table {
-    border-radius: 82px;
-    border-width: 7px;
-    height: min(390px, 92%);
+    border-radius: 74px;
+    border-width: 6px;
+    height: min(370px, 94%);
+  }
+  .table-center {
+    max-width: 62%;
+    gap: 6px;
   }
   .seat {
-    width: 108px;
+    width: 78px;
+  }
+  .seat[data-pos="0"] {
+    width: 96px;
   }
   .seat-card {
-    padding: 5px 6px;
+    padding: 3px 4px;
+    border-radius: 8px;
   }
-  .seat-name { font-size: 13px; }
-  .seat-chips { font-size: 14px; }
-  .seat-pending { font-size: 11px; }
-  .seat-action-tag { font-size: 12px; padding: 2px 6px; }
-  .seat-bet-pill { font-size: 12px; padding: 2px 7px; }
-  .card { width: 48px; height: 68px; }
-  .card .rank { font-size: 18px; }
-  .card .suit { font-size: 25px; }
-  .card.sm { width: 36px; height: 52px; }
-  .card.sm .rank { font-size: 15px; }
-  .card.sm .suit { font-size: 22px; }
-  .seat-card.is-me .card.sm { width: 42px; height: 60px; }
-  .seat-card.is-me .card.sm .rank { font-size: 17px; }
-  .seat-card.is-me .card.sm .suit { font-size: 24px; }
-  .community-cards { gap: 4px; min-height: 70px; }
-  .pot-box { font-size: 15px; padding: 5px 14px; }
-  .status-banner { font-size: 13px; padding: 5px 10px; }
-  .hand-hint { font-size: 14px; }
-  .action-bar { padding: 10px 10px 14px; }
-  .seat[data-pos="2"] { left: 11%; top: 64%; }
-  .seat[data-pos="3"] { left: 13%; top: 24%; }
-  .seat[data-pos="6"] { left: 87%; top: 24%; }
-  .seat[data-pos="7"] { left: 89%; top: 64%; }
+  .seat-cards-row {
+    gap: 2px;
+    margin-bottom: 3px;
+    min-height: 14px;
+  }
+  .seat-name { font-size: 11px; }
+  .seat-chips { font-size: 12px; }
+  .seat-pending { font-size: 10px; }
+  .seat-action-tag { font-size: 10px; padding: 1px 4px; margin-top: 2px; }
+  .seat-bet-pill { font-size: 10px; padding: 1px 5px; top: -10px; right: -4px; }
+  .role-chip { font-size: 9px; padding: 1px 4px; top: -9px; left: -4px; }
+  .card { width: 38px; height: 54px; border-radius: 5px; }
+  .card .rank { font-size: 14px; }
+  .card .suit { font-size: 20px; }
+  .card.sm { width: 24px; height: 34px; border-radius: 4px; }
+  .card.sm .rank { font-size: 11px; }
+  .card.sm .suit { font-size: 14px; }
+  .seat-card.is-me .card.sm { width: 35px; height: 48px; }
+  .seat-card.is-me .card.sm .rank { font-size: 14px; }
+  .seat-card.is-me .card.sm .suit { font-size: 20px; }
+  .community-cards { gap: 3px; min-height: 56px; }
+  .pot-box { font-size: 13px; padding: 3px 11px; }
+  .status-banner { font-size: 11px; padding: 3px 8px; min-height: 22px; }
+  .hand-hint { font-size: 12px; }
+  .action-bar { padding: 5px 8px calc(7px + env(safe-area-inset-bottom, 0px)); gap: 5px; }
+  .btn-lg { padding: 9px 10px; font-size: 15px; min-height: 42px; }
+  /* Well-spaced 9-seat perimeter so side seats never overlap community cards or each other */
+  .seat[data-pos="0"] { left: 50%; top: 96%; }
+  .seat[data-pos="1"] { left: 14%; top: 88%; }
+  .seat[data-pos="2"] { left: 9%;  top: 58%; }
+  .seat[data-pos="3"] { left: 9%;  top: 24%; }
+  .seat[data-pos="4"] { left: 28%; top: 2%;  }
+  .seat[data-pos="5"] { left: 72%; top: 2%;  }
+  .seat[data-pos="6"] { left: 91%; top: 24%; }
+  .seat[data-pos="7"] { left: 91%; top: 58%; }
+  .seat[data-pos="8"] { left: 86%; top: 88%; }
 }

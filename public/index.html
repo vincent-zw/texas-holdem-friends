@@ -153,14 +153,22 @@
         </div>
       </div>
 
+      <!-- Non-blocking Quick Phrase Tray (floats above action bar, never blocks table) -->
+      <div id="emote-tray" class="emote-tray hidden">
+        <div class="emote-tray-header">
+          <span id="emote-tray-title">快捷常用语</span>
+          <button type="button" id="btn-close-emote-tray" class="icon-btn" style="font-size:15px;padding:2px 6px;">✕</button>
+        </div>
+        <div id="emote-phrase-grid" class="emote-grid"></div>
+      </div>
+
       <div class="action-bar-info">
         <span id="my-hand-hint" class="hand-hint"></span>
         <div class="seat-controls">
-          <button id="btn-ptt" class="btn btn-sm btn-ptt" title="按住说话，松开发送，上滑取消">🎙️ 按住说话</button>
-          <button id="btn-reveal-cards" class="btn btn-sm btn-gold hidden">🃏 亮牌</button>
+          <button id="btn-reveal-cards" class="btn btn-xs btn-gold hidden">🃏 亮牌</button>
           <button id="btn-sit-out" class="btn btn-xs btn-ghost hidden">下局暂离</button>
-          <button id="btn-stand-up" class="btn btn-xs btn-ghost hidden">离座旁观</button>
-          <button id="btn-admin-start" class="btn btn-sm btn-primary hidden">开始游戏</button>
+          <button id="btn-stand-up" class="btn btn-xs btn-ghost hidden">离座</button>
+          <button id="btn-admin-start" class="btn btn-xs btn-primary hidden">开始游戏</button>
         </div>
       </div>
 
@@ -175,6 +183,17 @@
           </div>
         </div>
       </div>
+
+      <!-- Fixed Bottom Chat + Quick Phrase + Voice Strip (never covers table) -->
+      <form id="bottom-chat-form" class="bottom-chat-bar">
+        <button type="button" id="btn-toggle-emote" class="btn btn-xs btn-ghost chat-tool-btn" title="快捷常用语">💬</button>
+        <div class="bottom-chat-input-wrap">
+          <span id="chat-target-pill" class="chat-target-pill hidden"></span>
+          <input type="text" id="bottom-chat-input" maxlength="40" placeholder="输入聊天飘桌面..." autocomplete="off" />
+        </div>
+        <button type="submit" class="btn btn-xs btn-primary chat-send-btn">发</button>
+        <button type="button" id="btn-ptt" class="btn btn-xs btn-ptt" title="按住说话，松开发送，上滑取消">🎙️ 按住</button>
+      </form>
     </footer>
   </div>
 
@@ -300,24 +319,6 @@
           <h4 class="section-title">玩家与筹码管理</h4>
           <div id="admin-players-list" class="admin-list"></div>
         </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== EMOTE / QUICK PHRASE MODAL ==================== -->
-  <div id="emote-modal" class="modal hidden">
-    <div class="modal-backdrop" data-close="emote-modal"></div>
-    <div class="modal-card emote-modal-card">
-      <div class="modal-header">
-        <h3 id="emote-modal-title">发常用语</h3>
-        <button class="icon-btn" data-close="emote-modal">✕</button>
-      </div>
-      <div class="modal-body">
-        <div id="emote-phrase-grid" class="emote-grid"></div>
-        <form id="emote-custom-form" class="chat-form" style="padding:12px 0 0;border-top:1px solid var(--border);margin-top:12px;">
-          <input type="text" id="emote-custom-input" maxlength="40" placeholder="也可以自定义喊话..." />
-          <button type="submit" class="btn btn-sm btn-primary">发送</button>
-        </form>
       </div>
     </div>
   </div>
