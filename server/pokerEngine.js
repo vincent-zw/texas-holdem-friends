@@ -16,6 +16,7 @@ class PokerRoom {
     requireRebuyApproval = true,
     autoDeal = true,
     autoDealDelaySec = 5,
+    turnTimeoutSec = 180,
     maxSeats = 9
   }) {
     this.id = id;
@@ -28,6 +29,8 @@ class PokerRoom {
     this.requireRebuyApproval = Boolean(requireRebuyApproval);
     this.autoDeal = Boolean(autoDeal);
     this.autoDealDelaySec = Math.min(30, Math.max(2, Math.floor(Number(autoDealDelaySec) || 5)));
+    this.turnTimeoutSec = Math.max(0, Math.min(600, Math.floor(Number(turnTimeoutSec) || 0)));
+    this.turnDeadline = null;
     this.paused = false;
     this.maxSeats = maxSeats;
 
@@ -389,7 +392,7 @@ class PokerRoom {
     this.log(`${admin.name} 将管理员权限转让给了 ${target.name}`);
   }
 
-  updateSettings(adminId, { smallBlind, bigBlind, requireRebuyApproval, autoDeal, autoDealDelaySec, paused, defaultBuyIn }) {
+  updateSettings(adminId, { smallBlind, bigBlind, requireRebuyApproval, autoDeal, autoDealDelaySec, turnTimeoutSec, paused, defaultBuyIn }) {
     const admin = this._requireAdmin(adminId);
     if (typeof requireRebuyApproval === 'boolean') {
       this.requireRebuyApproval = requireRebuyApproval;
@@ -403,6 +406,13 @@ class PokerRoom {
       if (Number.isFinite(sec)) {
         this.autoDealDelaySec = sec;
         this.log(`管理员 ${admin.name} 设置下局自动发牌间隔为 ${sec} 秒`);
+      }
+    }
+    if (turnTimeoutSec !== undefined) {
+      const sec = Math.min(600, Math.max(0, Math.floor(Number(turnTimeoutSec))));
+      if (Number.isFinite(sec)) {
+        this.turnTimeoutSec = sec;
+        this.log(`管理员 ${admin.name} 设置思考限时为：${sec === 0 ? '不限时' : `${Math.round(sec / 60)} 分钟`}`);
       }
     }
     if (typeof paused === 'boolean') {
@@ -597,6 +607,22 @@ class PokerRoom {
     }
     p.preFold = Boolean(enabled);
     return p.preFold;
+  }
+
+  handleTurnTimeout(playerId) {
+    if (!this.isHandActive() || this.turnSeat === null) return null;
+    const player = this.players.get(playerId);
+    if (!player || player.seat !== this.turnSeat) return null;
+
+    const toCall = Math.max(0, this.currentBet - player.currentBet);
+    const action = toCall === 0 ? 'check' : 'fold';
+    const actionLabel = action === 'check' ? '自动过牌' : '自动弃牌';
+
+    // Sit player out for subsequent hands until they explicitly click "回到座位"
+    player.sittingOut = true;
+    this.log(`⏱ ${player.name} 超时未操作，系统已${actionLabel}，下局将暂离直至本人点击「回到座位」`);
+    const res = this.handleAction(player.id, action);
+    return { action, actionLabel, playerName: player.name, ...res };
   }
 
   _processAutoPreFolds() {
@@ -1018,6 +1044,8 @@ class PokerRoom {
       requireRebuyApproval: this.requireRebuyApproval,
       autoDeal: this.autoDeal,
       autoDealDelaySec: this.autoDealDelaySec,
+      turnTimeoutSec: this.turnTimeoutSec,
+      turnDeadline: this.turnDeadline,
       paused: this.paused,
       maxSeats: this.maxSeats,
       phase: this.phase,

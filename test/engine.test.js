@@ -235,3 +235,19 @@ test('Admin kick with keepChips preserves chips/ledger and allows player to rejo
   assert.notEqual(rejoinRes.player.seat, null);
   assert.equal(rejoinRes.player.sittingOut, false);
 });
+
+test('Turn timeout auto-folds when facing a bet and sets player sittingOut for next hand', () => {
+  const room = new PokerRoom({ id: 'TEST08', defaultBuyIn: 1000 });
+  const { player: p1 } = room.addPlayer({ name: 'A', socketId: 's1', isAdmin: true });
+  const { player: p2 } = room.addPlayer({ name: 'B', socketId: 's2' });
+  const { player: p3 } = room.addPlayer({ name: 'C', socketId: 's3' });
+
+  assert.equal(room.turnTimeoutSec, 180);
+  room.startHand();
+  const actor = room.getPlayerBySeat(room.turnSeat);
+  // Preflop first actor faces BB (toCall > 0) -> timeout should auto-fold & sit them out
+  const res = room.handleTurnTimeout(actor.id);
+  assert.equal(res.action, 'fold');
+  assert.equal(actor.folded, true);
+  assert.equal(actor.sittingOut, true);
+});

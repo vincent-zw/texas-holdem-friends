@@ -45,7 +45,56 @@ function clearRoomTimers(roomId) {
   if (!t) return;
   if (t.runoutTimer) clearTimeout(t.runoutTimer);
   if (t.nextHandTimer) clearTimeout(t.nextHandTimer);
+  if (t.turnTimer) clearTimeout(t.turnTimer);
   roomTimers.set(roomId, {});
+}
+
+function clearTurnTimer(room) {
+  const t = roomTimers.get(room.id);
+  if (t && t.turnTimer) {
+    clearTimeout(t.turnTimer);
+    t.turnTimer = null;
+  }
+  room.turnDeadline = null;
+}
+
+function syncTurnTimer(room) {
+  clearTurnTimer(room);
+  if (!rooms.has(room.id) || !room.isHandActive() || room.turnSeat === null || !room.turnTimeoutSec) {
+    return;
+  }
+  const actor = room.getPlayerBySeat(room.turnSeat);
+  if (!actor) return;
+
+  const actorId = actor.id;
+  const ms = room.turnTimeoutSec * 1000;
+  room.turnDeadline = Date.now() + ms;
+
+  const entry = roomTimers.get(room.id) || {};
+  entry.turnTimer = setTimeout(() => {
+    try {
+      if (!rooms.has(room.id)) return;
+      const res = room.handleTurnTimeout(actorId);
+      if (!res) return;
+      io.to(room.id).emit('toast', {
+        type: 'warn',
+        message: `⏱ ${res.playerName} 超时未操作，已${res.actionLabel}并暂离`
+      });
+      if (res.handEnded) {
+        clearTurnTimer(room);
+        broadcastRoom(room);
+        scheduleNextHandIfReady(room);
+      } else if (res.needsRunout) {
+        clearTurnTimer(room);
+        broadcastRoom(room);
+        runOutBoard(room);
+      } else {
+        syncTurnTimer(room);
+        broadcastRoom(room);
+      }
+    } catch (_) {}
+  }, ms);
+  roomTimers.set(room.id, entry);
 }
 
 function broadcastRoom(room) {
@@ -68,9 +117,13 @@ function scheduleNextHandIfReady(room) {
       if (room.isHandActive() || room.paused || !room.autoDeal) return;
       if (room.getEligiblePlayersForNextHand().length < 2) return;
       const res = room.startHand();
-      broadcastRoom(room);
       if (res.needsRunout) {
+        clearTurnTimer(room);
+        broadcastRoom(room);
         runOutBoard(room);
+      } else {
+        syncTurnTimer(room);
+        broadcastRoom(room);
       }
     } catch (_) {
       broadcastRoom(room);
@@ -225,9 +278,13 @@ io.on('connection', (socket) => {
       clearRoomTimers(room.id);
       room.paused = false;
       const res = room.startHand();
-      broadcastRoom(room);
       if (res.needsRunout) {
+        clearTurnTimer(room);
+        broadcastRoom(room);
         runOutBoard(room);
+      } else {
+        syncTurnTimer(room);
+        broadcastRoom(room);
       }
       return {};
     });
@@ -237,11 +294,17 @@ io.on('connection', (socket) => {
     safeReply(cb, () => {
       const { room, playerId } = getContext();
       const res = room.handleAction(playerId, action, amount);
-      broadcastRoom(room);
       if (res.handEnded) {
+        clearTurnTimer(room);
+        broadcastRoom(room);
         scheduleNextHandIfReady(room);
       } else if (res.needsRunout) {
+        clearTurnTimer(room);
+        broadcastRoom(room);
         runOutBoard(room);
+      } else {
+        syncTurnTimer(room);
+        broadcastRoom(room);
       }
       return {};
     });

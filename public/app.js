@@ -981,6 +981,14 @@
     });
   });
 
+  $('adm-turn-timeout').addEventListener('change', (e) => {
+    const sec = Number(e.target.value);
+    socket.emit('admin_update_settings', { turnTimeoutSec: sec }, (res) => {
+      if (!res?.ok) showToast(res?.error || '设置失败', 'error');
+      else showToast(sec === 0 ? '已关闭思考限时' : `已设置思考限时为 ${Math.round(sec / 60)} 分钟`, 'success');
+    });
+  });
+
   $('adm-blinds-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const sb = Number($('adm-sb').value);
@@ -1035,6 +1043,7 @@
     $('adm-chk-approval').checked = state.requireRebuyApproval;
     $('adm-chk-autodeal').checked = state.autoDeal;
     $('adm-deal-delay').value = String(state.autoDealDelaySec || 5);
+    $('adm-turn-timeout').value = String(state.turnTimeoutSec !== undefined ? state.turnTimeoutSec : 180);
     if (document.activeElement !== $('adm-sb')) $('adm-sb').value = state.pendingBlinds?.smallBlind || state.smallBlind;
     if (document.activeElement !== $('adm-bb')) $('adm-bb').value = state.pendingBlinds?.bigBlind || state.bigBlind;
 
@@ -1169,7 +1178,6 @@
     }
     $('community-cards').innerHTML = commHtml.join('');
 
-    // Status banner
     const phaseMap = {
       waiting: '等待开局',
       preflop: '翻前下注',
@@ -1178,21 +1186,34 @@
       river: '河牌圈',
       showdown: '摊牌结算'
     };
-    if (state.phase === 'showdown' && state.winners.length > 0) {
-      const winText = state.winners
-        .map((w) => `🏆 ${w.playerName} +${w.amount}（${w.handName}）`)
-        .join(' | ');
-      $('status-banner').textContent = winText + (state.paused ? ' · 已暂停' : '');
-    } else if (state.phase === 'waiting') {
-      $('status-banner').textContent = isAdmin
-        ? '人数满 2 人后，点击右下角「开始游戏」发牌'
-        : '等待管理员开始游戏...';
-    } else {
-      const activePlayer = state.players.find((p) => p.seat === state.turnSeat);
-      $('status-banner').textContent = activePlayer
-        ? `${phaseMap[state.phase]} · 等待 ${activePlayer.name} 行动`
-        : `${phaseMap[state.phase]} · 发牌中...`;
+    function updateStatusBannerText() {
+      if (!state) return;
+      if (state.phase === 'showdown' && state.winners.length > 0) {
+        const winText = state.winners
+          .map((w) => `🏆 ${w.playerName} +${w.amount}（${w.handName}）`)
+          .join(' | ');
+        $('status-banner').textContent = winText + (state.paused ? ' · 已暂停' : '');
+      } else if (state.phase === 'waiting') {
+        $('status-banner').textContent = isAdmin
+          ? '人数满 2 人后，点击右下角「开始游戏」发牌'
+          : '等待管理员开始游戏...';
+      } else {
+        const activePlayer = state.players.find((p) => p.seat === state.turnSeat);
+        if (activePlayer) {
+          let timerSuffix = '';
+          if (state.turnDeadline) {
+            const leftSec = Math.max(0, Math.ceil((state.turnDeadline - Date.now()) / 1000));
+            if (leftSec <= 60) {
+              timerSuffix = `（⏱ ${leftSec}s）`;
+            }
+          }
+          $('status-banner').textContent = `${phaseMap[state.phase]} · 等待 ${activePlayer.name} 行动${timerSuffix}`;
+        } else {
+          $('status-banner').textContent = `${phaseMap[state.phase]} · 发牌中...`;
+        }
+      }
     }
+    updateStatusBannerText();
 
     // Render 9 seats (rotate so my seat is at visual pos 0)
     const mySeat = state.me?.seat;
@@ -1307,7 +1328,10 @@
     $('btn-sit-out').classList.toggle('hidden', !seated);
     $('btn-stand-up').classList.toggle('hidden', !seated);
     if (seated) {
-      $('btn-sit-out').textContent = state.me.sittingOut ? '回到牌桌' : '下局暂离';
+      const isOut = Boolean(state.me.sittingOut);
+      $('btn-sit-out').textContent = isOut ? '回到座位' : '下局暂离';
+      $('btn-sit-out').classList.toggle('btn-primary', isOut);
+      $('btn-sit-out').classList.toggle('btn-ghost', !isOut);
     }
 
     const canReveal = Boolean(state.me?.canRevealCards);
@@ -1359,6 +1383,24 @@
     if (!$('ledger-modal').classList.contains('hidden')) renderLedgerModal();
     if (!$('admin-modal').classList.contains('hidden')) renderAdminModal();
   }
+
+  // Live 1s countdown refresh when a turn timer is within last 60s
+  setInterval(() => {
+    if (!state || !state.turnDeadline || state.turnSeat === null) return;
+    const leftSec = Math.max(0, Math.ceil((state.turnDeadline - Date.now()) / 1000));
+    if (leftSec <= 60) {
+      const activePlayer = state.players.find((p) => p.seat === state.turnSeat);
+      if (activePlayer) {
+        const phaseMap = {
+          preflop: '翻前下注',
+          flop: '翻牌圈',
+          turn: '转牌圈',
+          river: '河牌圈'
+        };
+        $('status-banner').textContent = `${phaseMap[state.phase] || ''} · 等待 ${activePlayer.name} 行动（⏱ ${leftSec}s）`;
+      }
+    }
+  }, 1000);
 
   // ==================== SOCKET LISTENERS ====================
   socket.on('connect', () => {

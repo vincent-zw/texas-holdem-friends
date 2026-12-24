@@ -322,7 +322,7 @@
             <input type="number" id="adm-bb" min="2" placeholder="大盲" />
             <button type="submit" class="btn btn-sm btn-ghost">修改盲注</button>
           </form>
-          <div class="inline-form">
+          <div class="inline-form" style="gap:12px;">
             <label for="adm-deal-delay">下局间隔：</label>
             <select id="adm-deal-delay" style="width:auto;padding:6px 10px;">
               <option value="3">3 秒</option>
@@ -331,6 +331,14 @@
               <option value="10">10 秒</option>
               <option value="15">15 秒</option>
               <option value="20">20 秒</option>
+            </select>
+            <label for="adm-turn-timeout">思考限时：</label>
+            <select id="adm-turn-timeout" style="width:auto;padding:6px 10px;">
+              <option value="0">不限时</option>
+              <option value="60">1 分钟</option>
+              <option value="120">2 分钟</option>
+              <option value="180" selected>3 分钟（默认）</option>
+              <option value="300">5 分钟</option>
             </select>
           </div>
         </div>
