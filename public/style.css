@@ -1160,3 +1160,153 @@ input:focus, select:focus {
   .seat[data-pos="7"] { left: 91%; top: 58%; }
   .seat[data-pos="8"] { left: 86%; top: 88%; }
 }
+
+/* ==================== STEALTH / 摸鱼办公伪装模式 ==================== */
+body.stealth-mode {
+  background: #f1f5f9;
+  color: #1e293b;
+}
+body.stealth-mode .top-bar,
+body.stealth-mode .action-bar,
+body.stealth-mode .modal-card,
+body.stealth-mode .log-drawer,
+body.stealth-mode .emote-tray,
+body.stealth-mode .raise-panel {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #1e293b;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+body.stealth-mode .poker-table {
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  box-shadow: none;
+}
+body.stealth-mode .pot-box {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  border-radius: 6px;
+  font-weight: 600;
+}
+body.stealth-mode .side-pots,
+body.stealth-mode .status-banner {
+  background: #f8fafc;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+}
+body.stealth-mode .seat-empty {
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  color: #94a3b8;
+  border-radius: 6px;
+}
+body.stealth-mode .seat-card {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #1e293b;
+  box-shadow: none;
+  border-radius: 6px;
+}
+body.stealth-mode .seat-card.is-me {
+  border-color: #64748b;
+  background: #f1f5f9;
+}
+body.stealth-mode .seat-card.is-turn {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+}
+body.stealth-mode .seat-card.is-winner {
+  border-color: #0f766e;
+  box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.2);
+}
+body.stealth-mode .seat-chips {
+  color: #334155;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+body.stealth-mode .seat-action-tag,
+body.stealth-mode .seat-bet-pill,
+body.stealth-mode .role-chip,
+body.stealth-mode .meta-badge,
+body.stealth-mode .pill-btn,
+body.stealth-mode .conn-badge {
+  background: #e2e8f0;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+body.stealth-mode .card {
+  background: #f8fafc;
+  color: #1e293b;
+  border: 1px solid #cbd5e1;
+  box-shadow: none;
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+body.stealth-mode .card.red {
+  color: #7c2d12;
+}
+body.stealth-mode .card.back {
+  background: #e2e8f0;
+  border: 1px solid #cbd5e1;
+}
+body.stealth-mode .card.back::after {
+  content: "--";
+  color: #94a3b8;
+  font-size: 11px;
+}
+body.stealth-mode .card.slot {
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+}
+body.stealth-mode .btn,
+body.stealth-mode .btn-primary,
+body.stealth-mode .btn-gold,
+body.stealth-mode .btn-danger,
+body.stealth-mode .btn-accent,
+body.stealth-mode .btn-ghost,
+body.stealth-mode .btn-ptt,
+body.stealth-mode .btn-prefold {
+  background: #f1f5f9;
+  color: #1e293b;
+  border: 1px solid #cbd5e1;
+}
+body.stealth-mode .btn-primary {
+  background: #e2e8f0;
+  font-weight: 700;
+}
+body.stealth-mode .btn-prefold.armed,
+body.stealth-mode .btn-ptt.recording {
+  background: #dbeafe;
+  border-color: #3b82f6;
+  color: #1e3a8a;
+}
+body.stealth-mode .bottom-chat-input-wrap,
+body.stealth-mode input[type="text"],
+body.stealth-mode input[type="number"],
+body.stealth-mode select,
+body.stealth-mode .emote-btn,
+body.stealth-mode .list-row,
+body.stealth-mode .bet-wait-hint {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+body.stealth-mode .seat-bubble,
+body.stealth-mode .seat-bubble.is-voice {
+  background: #ffffff;
+  color: #334155;
+  border: 1px solid #94a3b8;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+body.stealth-mode .seat-bubble::after,
+body.stealth-mode .seat-bubble.is-voice::after {
+  border-top-color: #94a3b8;
+}
+body.stealth-mode .hand-hint {
+  color: #475569;
+}
+body.stealth-mode .emote-tray-header {
+  color: #334155;
+}

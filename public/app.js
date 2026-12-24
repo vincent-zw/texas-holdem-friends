@@ -7,6 +7,7 @@
     timeout: 15000
   });
   const STORAGE_KEY = 'texas_holdem_session_v1';
+  const STEALTH_KEY = 'texas_holdem_stealth_v1';
 
   const SUIT_SYMBOLS = { s: '♠', h: '♥', d: '♦', c: '♣' };
   const RED_SUITS = new Set(['h', 'd']);
@@ -325,6 +326,42 @@
       .writeText(link)
       .then(() => showToast(`邀请链接已复制：${link}`, 'success'))
       .catch(() => showToast(`房间号：${currentRoomId}`, 'info'));
+  });
+
+  // ==================== STEALTH / 摸鱼模式 ====================
+  let stealthMode = localStorage.getItem(STEALTH_KEY) === '1';
+
+  function applyStealthMode() {
+    document.body.classList.toggle('stealth-mode', stealthMode);
+    document.title = stealthMode ? 'Q4 项目进度看板 - 工作台' : '朋友局德州扑克';
+    const btn = $('btn-toggle-stealth');
+    if (btn) {
+      btn.textContent = stealthMode ? '还原' : '办公';
+    }
+  }
+
+  function toggleStealthMode(silent = false) {
+    stealthMode = !stealthMode;
+    localStorage.setItem(STEALTH_KEY, stealthMode ? '1' : '0');
+    applyStealthMode();
+    if (!silent) {
+      showToast(stealthMode ? '已切换办公伪装模式（仅自己可见）' : '已恢复正常牌桌界面', 'info');
+    }
+  }
+
+  applyStealthMode();
+
+  $('btn-toggle-stealth').addEventListener('click', () => toggleStealthMode(false));
+
+  // Desktop quick panic key: press Esc to toggle stealth mode (when no modal is open)
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const anyModalOpen = ['rebuy-modal', 'ledger-modal', 'admin-modal'].some(
+      (id) => !$(id).classList.contains('hidden')
+    );
+    if (!anyModalOpen && !$('game-view').classList.contains('hidden')) {
+      toggleStealthMode(true);
+    }
   });
 
   $('btn-toggle-audio').addEventListener('click', () => {
