@@ -416,17 +416,6 @@
   $('btn-toggle-log').addEventListener('click', () => {
     $('log-drawer').classList.toggle('hidden');
   });
-
-  $('btn-leave-room').addEventListener('click', () => {
-    if (!confirm('确定退出当前房间并返回大厅吗？（你的筹码和账本仍会保留在房间内）')) return;
-    socket.emit('leave_room', () => {});
-    clearSession();
-    activeSession = null;
-    history.replaceState(null, '', '/');
-    $('resume-banner').classList.add('hidden');
-    enterLobbyView();
-    showToast('已返回大厅，可随时创建或加入新房间', 'info');
-  });
   $('btn-close-log').addEventListener('click', () => {
     $('log-drawer').classList.add('hidden');
   });
