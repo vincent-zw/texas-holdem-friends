@@ -66,6 +66,9 @@
   const voiceAudio = new Audio();
   voiceAudio.playsInline = true;
 
+  const SILENT_WAV =
+    'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
   function unlockAudioOnce() {
     if (audioUnlocked) return;
     audioUnlocked = true;
@@ -74,6 +77,15 @@
       if (AudioCtx) {
         const ctx = new AudioCtx();
         if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      }
+      // Unlock HTMLAudioElement on iOS Safari with a tiny silent WAV
+      voiceAudio.src = SILENT_WAV;
+      const p = voiceAudio.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          voiceAudio.pause();
+          voiceAudio.currentTime = 0;
+        }).catch(() => {});
       }
     } catch (_) {}
   }
@@ -524,13 +536,36 @@
 
   function showBubble(playerId, { text, isVoice = false, audioUrl = null, durationMs = 4500 }) {
     const prev = activeBubbles.get(playerId);
-    if (prev && prev.timer) clearTimeout(prev.timer);
+    if (prev) {
+      if (prev.timer) clearTimeout(prev.timer);
+      if (prev.audioUrl && prev.audioUrl.startsWith('blob:')) {
+        try { URL.revokeObjectURL(prev.audioUrl); } catch (_) {}
+      }
+    }
     const timer = setTimeout(() => {
+      const cur = activeBubbles.get(playerId);
+      if (cur && cur.audioUrl && cur.audioUrl.startsWith('blob:')) {
+        try { URL.revokeObjectURL(cur.audioUrl); } catch (_) {}
+      }
       activeBubbles.delete(playerId);
       renderState();
     }, durationMs);
-    activeBubbles.set(playerId, { text, isVoice, audioUrl, timer });
+    activeBubbles.set(playerId, { text, isVoice, audioUrl, shownAt: Date.now(), timer });
     renderState();
+  }
+
+  function base64ToBlobUrl(base64, mimeType) {
+    try {
+      const bin = atob(base64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) {
+        bytes[i] = bin.charCodeAt(i);
+      }
+      const blob = new Blob([bytes], { type: mimeType || 'audio/webm' });
+      return URL.createObjectURL(blob);
+    } catch (_) {
+      return `data:${mimeType || 'audio/webm'};base64,${base64}`;
+    }
   }
 
   async function startPttRecording(e) {
@@ -564,8 +599,16 @@
       mediaStream = stream;
       recordChunks = [];
       const mimeType = pickVoiceMimeType();
-      const options = mimeType ? { mimeType, audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 24000 };
-      mediaRecorder = new MediaRecorder(stream, options);
+      try {
+        const options = mimeType ? { mimeType, audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 24000 };
+        mediaRecorder = new MediaRecorder(stream, options);
+      } catch (_) {
+        try {
+          mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+        } catch (__) {
+          mediaRecorder = new MediaRecorder(stream);
+        }
+      }
 
       mediaRecorder.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) recordChunks.push(ev.data);
@@ -608,7 +651,11 @@
       };
 
       recordStartAt = Date.now();
-      mediaRecorder.start();
+      try {
+        mediaRecorder.start(250);
+      } catch (_) {
+        mediaRecorder.start();
+      }
       pttBtn.textContent = '🔴 松开发送 0s';
       recordTimer = setInterval(() => {
         const sec = (Date.now() - recordStartAt) / 1000;
@@ -652,7 +699,7 @@
   pttBtn.addEventListener('pointermove', (e) => {
     if (!pttPressed || !mediaRecorder) return;
     const dy = recordStartY - (e.clientY || 0);
-    const shouldCancel = dy > 45;
+    const shouldCancel = dy > 55;
     if (shouldCancel !== recordCanceling) {
       recordCanceling = shouldCancel;
       pttBtn.classList.toggle('canceling', recordCanceling);
@@ -661,13 +708,14 @@
   });
   pttBtn.addEventListener('pointerup', () => stopPttRecording());
   pttBtn.addEventListener('pointercancel', () => {
-    recordCanceling = true;
+    // Mobile OS long-press gestures can fire pointercancel; only cancel if user actually slid upward
     stopPttRecording();
   });
 
   function playVoiceUrl(url, onDone) {
     voiceAudio.pause();
     voiceAudio.src = url;
+    try { voiceAudio.load(); } catch (_) {}
     voiceAudio.onended = () => { if (onDone) onDone(); };
     voiceAudio.onerror = () => { if (onDone) onDone(); };
     const p = voiceAudio.play();
@@ -750,6 +798,15 @@
   });
 
   $('btn-close-emote-tray').addEventListener('click', () => closeEmoteTray());
+
+  // Tap anywhere outside the quick-phrase tray to dismiss it cleanly
+  document.addEventListener('pointerdown', (e) => {
+    if (!$('emote-tray').classList.contains('hidden')) {
+      if (!e.target.closest('#emote-tray, #btn-toggle-emote, [data-player-id]')) {
+        closeEmoteTray();
+      }
+    }
+  });
 
   $('chat-target-pill').addEventListener('click', () => setChatTarget(null));
 
@@ -1279,8 +1336,9 @@
         else if (p.handName && state.phase === 'showdown' && !p.folded) subTag = p.handName;
 
         const bubble = activeBubbles.get(p.id);
+        const isFreshBubble = bubble && Date.now() - (bubble.shownAt || 0) < 220;
         const bubbleHtml = bubble
-          ? `<div class="seat-bubble ${bubble.isVoice ? 'is-voice' : ''}" ${bubble.isVoice ? `data-replay-voice="${p.id}"` : ''}>${escapeHtml(bubble.text)}</div>`
+          ? `<div class="seat-bubble ${bubble.isVoice ? 'is-voice' : ''} ${isFreshBubble ? 'bubble-enter' : ''}" ${bubble.isVoice ? `data-replay-voice="${p.id}"` : ''}>${escapeHtml(bubble.text)}</div>`
           : '';
 
         seatsHtml.push(
@@ -1447,13 +1505,13 @@
 
   socket.on('voice_message', (msg) => {
     if (!msg || !msg.fromPlayerId || !msg.audioBase64) return;
-    const audioUrl = `data:${msg.mimeType || 'audio/webm'};base64,${msg.audioBase64}`;
+    const audioUrl = base64ToBlobUrl(msg.audioBase64, msg.mimeType || 'audio/webm');
     const dur = msg.durationSec || 1;
     showBubble(msg.fromPlayerId, {
       text: `🔊 语音 ${dur}"`,
       isVoice: true,
       audioUrl,
-      durationMs: Math.max(7000, dur * 1000 + 4000)
+      durationMs: Math.max(8000, dur * 1000 + 4500)
     });
     if (!voiceMuted) {
       voiceQueue.push({ ...msg, audioUrl });

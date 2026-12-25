@@ -513,7 +513,7 @@ io.on('connection', (socket) => {
       if (typeof audioBase64 !== 'string' || audioBase64.length < 32) {
         throw new Error('录音数据无效');
       }
-      if (audioBase64.length > 260000) {
+      if (audioBase64.length > 420000) {
         throw new Error('语音过长，请控制在 10 秒以内');
       }
       const cleanMime = typeof mimeType === 'string' && mimeType.startsWith('audio/')
