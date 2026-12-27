@@ -591,11 +591,7 @@
       ? entries
           .map((l) => {
             const { kind } = classifyLogEntry(l.message || '');
-            const t = l.time
-              ? new Date(l.time).toLocaleTimeString('zh-CN', { hour12: false })
-              : '';
             return `<div class="log-entry kind-${kind}">
-              <span class="log-time">${t}</span>
               <span class="log-msg">${formatLogMessageHtml(l.message)}</span>
             </div>`;
           })
