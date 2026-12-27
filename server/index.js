@@ -29,7 +29,33 @@ app.get('/api/health', (_req, res) => {
 });
 
 const rooms = new Map(); // roomId -> PokerRoom
-const roomTimers = new Map(); // roomId -> { runoutTimer, nextHandTimer }
+const roomTimers = new Map(); // roomId -> { runoutTimer, nextHandTimer, turnTimer }
+const roomVoiceMembers = new Map(); // roomId -> Map<playerId, { socketId, muted }>
+
+function getVoiceMap(roomId) {
+  let map = roomVoiceMembers.get(roomId);
+  if (!map) {
+    map = new Map();
+    roomVoiceMembers.set(roomId, map);
+  }
+  return map;
+}
+
+function broadcastVoiceMembers(roomId) {
+  const map = roomVoiceMembers.get(roomId);
+  const members = map
+    ? [...map.entries()].map(([playerId, info]) => ({ playerId, muted: Boolean(info.muted) }))
+    : [];
+  io.to(roomId).emit('voice_members_update', { members });
+}
+
+function removeFromVoice(roomId, playerId) {
+  const map = roomVoiceMembers.get(roomId);
+  if (!map || !map.has(playerId)) return;
+  map.delete(playerId);
+  io.to(roomId).emit('voice_peer_left', { playerId });
+  broadcastVoiceMembers(roomId);
+}
 
 function generateRoomId() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -254,6 +280,7 @@ io.on('connection', (socket) => {
         syncTurnTimer(room);
       }
       broadcastRoom(room);
+      broadcastVoiceMembers(roomId);
 
       return { roomId, playerId: player.id, token: player.token, reconnected, tookOver };
     });
@@ -409,6 +436,7 @@ io.on('connection', (socket) => {
         { keepChips: keepChips !== false }
       );
       if (prevSocketId) {
+        removeFromVoice(room.id, targetPlayerId);
         io.to(prevSocketId).emit('kicked', {
           message: kept
             ? '你已被管理员请离牌桌（你的筹码和账本已保留，输原昵称可随时回来）'
@@ -501,42 +529,58 @@ io.on('connection', (socket) => {
     });
   });
 
-  let lastVoiceAt = 0;
-  socket.on('send_voice', ({ audioBase64, mimeType, durationSec } = {}, cb) => {
+  // ==================== WEBRTC REAL-TIME VOICE ROOM SIGNALING ====================
+  socket.on('voice_join', (cb) => {
     safeReply(cb, () => {
       const { room, playerId } = getContext();
-      const sender = room.players.get(playerId);
-      if (!sender) throw new Error('玩家不存在');
-
-      const now = Date.now();
-      if (now - lastVoiceAt < 800) throw new Error('发送太频繁，请稍候');
-      if (typeof audioBase64 !== 'string' || audioBase64.length < 32) {
-        throw new Error('录音数据无效');
+      const map = getVoiceMap(room.id);
+      const existingPeers = [];
+      for (const [peerId, info] of map.entries()) {
+        if (peerId !== playerId) {
+          existingPeers.push({ playerId: peerId, muted: Boolean(info.muted) });
+        }
       }
-      if (audioBase64.length > 420000) {
-        throw new Error('语音过长，请控制在 10 秒以内');
+      map.set(playerId, { socketId: socket.id, muted: false });
+      socket.to(room.id).emit('voice_peer_joined', { playerId });
+      broadcastVoiceMembers(room.id);
+      return { peers: existingPeers };
+    });
+  });
+
+  socket.on('voice_leave', (cb) => {
+    safeReply(cb, () => {
+      if (currentRoomId && currentPlayerId) {
+        removeFromVoice(currentRoomId, currentPlayerId);
       }
-      const cleanMime = typeof mimeType === 'string' && mimeType.startsWith('audio/')
-        ? mimeType.slice(0, 40)
-        : 'audio/webm';
-      const dur = Math.min(12, Math.max(1, Math.round(Number(durationSec) || 1)));
+      return {};
+    });
+  });
 
-      lastVoiceAt = now;
-      room.log(`🎙️ ${sender.name} 发了一条语音（${dur}"）`);
+  socket.on('voice_mute_state', ({ muted } = {}, cb) => {
+    safeReply(cb, () => {
+      const { room, playerId } = getContext();
+      const map = roomVoiceMembers.get(room.id);
+      if (map && map.has(playerId)) {
+        map.get(playerId).muted = Boolean(muted);
+        broadcastVoiceMembers(room.id);
+      }
+      return { muted: Boolean(muted) };
+    });
+  });
 
-      // Relay audio to everyone else in the room (do not store audio in memory)
-      socket.to(room.id).emit('voice_message', {
-        id: `v_${now}_${Math.random().toString(36).slice(2, 6)}`,
-        fromPlayerId: sender.id,
-        fromName: sender.name,
-        audioBase64,
-        mimeType: cleanMime,
-        durationSec: dur,
-        time: now
-      });
-
-      broadcastRoom(room);
-      return { durationSec: dur };
+  socket.on('voice_signal', ({ targetPlayerId, sdp, candidate } = {}, cb) => {
+    safeReply(cb, () => {
+      const { room, playerId } = getContext();
+      const map = roomVoiceMembers.get(room.id);
+      const target = map ? map.get(targetPlayerId) : null;
+      if (target && target.socketId) {
+        io.to(target.socketId).emit('voice_signal', {
+          fromPlayerId: playerId,
+          sdp: sdp || null,
+          candidate: candidate || null
+        });
+      }
+      return {};
     });
   });
 
@@ -568,6 +612,7 @@ io.on('connection', (socket) => {
   socket.on('leave_room', (cb) => {
     safeReply(cb, () => {
       if (currentRoomId && currentPlayerId) {
+        removeFromVoice(currentRoomId, currentPlayerId);
         const room = rooms.get(currentRoomId);
         if (room) {
           const changed = room.markDisconnected(currentPlayerId, socket.id);
@@ -585,6 +630,10 @@ io.on('connection', (socket) => {
     if (!currentRoomId || !currentPlayerId) return;
     const room = rooms.get(currentRoomId);
     if (!room) return;
+    const voiceMap = roomVoiceMembers.get(currentRoomId);
+    if (voiceMap && voiceMap.get(currentPlayerId)?.socketId === socket.id) {
+      removeFromVoice(currentRoomId, currentPlayerId);
+    }
     const changed = room.markDisconnected(currentPlayerId, socket.id);
     if (changed) {
       // If the currently acting player just disconnected, switch to short 15s offline grace timer

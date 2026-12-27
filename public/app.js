@@ -105,11 +105,9 @@
   let lastTipHandNumber = -1;
   let tipsHidden = localStorage.getItem(TIPS_HIDDEN_KEY) === '1';
 
-  // Voice PTT & playback state
+  // Voice speaker mute state
   let voiceMuted = false;
   let audioUnlocked = false;
-  const voiceQueue = [];
-  let isPlayingVoice = false;
   const voiceAudio = new Audio();
   voiceAudio.playsInline = true;
 
@@ -517,16 +515,12 @@
   $('btn-toggle-audio').addEventListener('click', () => {
     unlockAudioOnce();
     voiceMuted = !voiceMuted;
-    $('btn-toggle-audio').textContent = voiceMuted ? '🔇 语音播报：已静音' : '🔊 语音播报：开启';
+    $('btn-toggle-audio').textContent = voiceMuted ? '🔇 听筒静音：已静音' : '🔊 听筒声音：开启';
     closeMoreMenu();
-    if (voiceMuted) {
-      voiceAudio.pause();
-      voiceQueue.length = 0;
-      isPlayingVoice = false;
-      showToast('已静音语音播报', 'info');
-    } else {
-      showToast('已开启语音自动播放', 'success');
+    for (const peer of rtcPeers.values()) {
+      if (peer.audioEl) peer.audioEl.muted = voiceMuted;
     }
+    showToast(voiceMuted ? '已静音其他人的实时语音' : '已恢复播放实时语音', 'info');
   });
 
   $('btn-open-rebuy').addEventListener('click', () => {
@@ -600,252 +594,198 @@
     });
   });
 
-  // ==================== VOICE PUSH-TO-TALK (按住说话) ====================
-  const pttBtn = $('btn-ptt');
-  let mediaRecorder = null;
-  let mediaStream = null;
-  let recordChunks = [];
-  let recordStartAt = 0;
-  let recordTimer = null;
-  let recordStartY = 0;
-  let recordCanceling = false;
-  let pttPressed = false;
+  // ==================== WEBRTC REAL-TIME VOICE ROOM (开麦 / 闭麦自由聊) ====================
+  const RTC_CONFIG = {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun.cloudflare.com:3478' }
+    ]
+  };
 
-  function pickVoiceMimeType() {
-    if (typeof MediaRecorder === 'undefined') return '';
-    const candidates = [
-      'audio/mp4',
-      'audio/webm;codecs=opus',
-      'audio/webm',
-      'audio/ogg;codecs=opus'
-    ];
-    for (const mime of candidates) {
-      if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(mime)) {
-        return mime;
-      }
-    }
-    return '';
-  }
+  let inVoiceRoom = false;
+  let micMuted = false;
+  let localVoiceStream = null;
+  const rtcPeers = new Map(); // peerPlayerId -> { pc, audioEl, pendingCandidates }
+  const voiceMembers = new Map(); // playerId -> { muted }
 
-  function resetPttUi() {
-    if (recordTimer) {
-      clearInterval(recordTimer);
-      recordTimer = null;
-    }
-    pttBtn.classList.remove('recording', 'canceling');
-    pttBtn.textContent = '🎙️ 按住说话';
-  }
-
-  function stopMicStream() {
-    if (mediaStream) {
-      mediaStream.getTracks().forEach((t) => t.stop());
-      mediaStream = null;
-    }
-  }
-
-  function showBubble(playerId, { text, isVoice = false, audioUrl = null, durationMs = 4500 }) {
+  function showBubble(playerId, { text, durationMs = 4500 }) {
     const prev = activeBubbles.get(playerId);
-    if (prev) {
-      if (prev.timer) clearTimeout(prev.timer);
-      if (prev.audioUrl && prev.audioUrl.startsWith('blob:')) {
-        try { URL.revokeObjectURL(prev.audioUrl); } catch (_) {}
-      }
-    }
+    if (prev && prev.timer) clearTimeout(prev.timer);
     const timer = setTimeout(() => {
-      const cur = activeBubbles.get(playerId);
-      if (cur && cur.audioUrl && cur.audioUrl.startsWith('blob:')) {
-        try { URL.revokeObjectURL(cur.audioUrl); } catch (_) {}
-      }
       activeBubbles.delete(playerId);
       renderState();
     }, durationMs);
-    activeBubbles.set(playerId, { text, isVoice, audioUrl, shownAt: Date.now(), timer });
+    activeBubbles.set(playerId, { text, shownAt: Date.now(), timer });
     renderState();
   }
 
-  function base64ToBlobUrl(base64, mimeType) {
-    try {
-      const bin = atob(base64);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) {
-        bytes[i] = bin.charCodeAt(i);
-      }
-      const blob = new Blob([bytes], { type: mimeType || 'audio/webm' });
-      return URL.createObjectURL(blob);
-    } catch (_) {
-      return `data:${mimeType || 'audio/webm'};base64,${base64}`;
+  function updateVoiceUi() {
+    const toggleBtn = $('btn-voice-toggle');
+    const leaveBtn = $('btn-voice-leave');
+    if (!toggleBtn || !leaveBtn) return;
+
+    if (!inVoiceRoom) {
+      toggleBtn.className = 'btn btn-sm btn-voice';
+      toggleBtn.textContent = '🎙️ 加入语音';
+      leaveBtn.classList.add('hidden');
+    } else if (micMuted) {
+      toggleBtn.className = 'btn btn-sm btn-voice muted';
+      toggleBtn.textContent = '🔇 已闭麦';
+      leaveBtn.classList.remove('hidden');
+    } else {
+      toggleBtn.className = 'btn btn-sm btn-voice live';
+      toggleBtn.textContent = '🎙️ 开麦中';
+      leaveBtn.classList.remove('hidden');
     }
   }
 
-  async function startPttRecording(e) {
-    e.preventDefault();
+  function closePeerConnection(peerId) {
+    const entry = rtcPeers.get(peerId);
+    if (!entry) return;
+    try { entry.pc.close(); } catch (_) {}
+    if (entry.audioEl) {
+      try {
+        entry.audioEl.pause();
+        entry.audioEl.srcObject = null;
+        entry.audioEl.remove();
+      } catch (_) {}
+    }
+    rtcPeers.delete(peerId);
+  }
+
+  function createPeerConnection(peerId) {
+    closePeerConnection(peerId);
+    const pc = new RTCPeerConnection(RTC_CONFIG);
+    const entry = { pc, audioEl: null, pendingCandidates: [] };
+    rtcPeers.set(peerId, entry);
+
+    if (localVoiceStream) {
+      localVoiceStream.getTracks().forEach((track) => {
+        pc.addTrack(track, localVoiceStream);
+      });
+    }
+
+    pc.onicecandidate = (ev) => {
+      if (ev.candidate) {
+        socket.emit('voice_signal', { targetPlayerId: peerId, candidate: ev.candidate });
+      }
+    };
+
+    pc.ontrack = (ev) => {
+      const stream = ev.streams && ev.streams[0];
+      if (!stream) return;
+      if (!entry.audioEl) {
+        const audio = document.createElement('audio');
+        audio.autoplay = true;
+        audio.playsInline = true;
+        audio.muted = voiceMuted;
+        audio.style.display = 'none';
+        document.body.appendChild(audio);
+        entry.audioEl = audio;
+      }
+      entry.audioEl.srcObject = stream;
+      const p = entry.audioEl.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {});
+      }
+    };
+
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+        closePeerConnection(peerId);
+      }
+    };
+
+    return entry;
+  }
+
+  async function joinVoiceRoom() {
     unlockAudioOnce();
     if (!currentRoomId) return;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
-      showToast('当前浏览器不支持录音，请用 Safari / Chrome 打开', 'warn');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof RTCPeerConnection === 'undefined') {
+      showToast('当前浏览器不支持实时语音，请用 Safari / Chrome 打开', 'warn');
       return;
     }
-    if (pttPressed) return;
-    pttPressed = true;
-    recordCanceling = false;
-    recordStartY = e.clientY || 0;
 
-    pttBtn.classList.add('recording');
-    pttBtn.textContent = '🔴 准备中...';
+    const toggleBtn = $('btn-voice-toggle');
+    toggleBtn.disabled = true;
+    toggleBtn.textContent = '连接中...';
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+      localVoiceStream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
       });
 
-      // User already released while permission dialog was open
-      if (!pttPressed) {
-        stream.getTracks().forEach((t) => t.stop());
-        resetPttUi();
-        return;
-      }
+      inVoiceRoom = true;
+      micMuted = false;
+      updateVoiceUi();
 
-      mediaStream = stream;
-      recordChunks = [];
-      const mimeType = pickVoiceMimeType();
-      try {
-        const options = mimeType ? { mimeType, audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 24000 };
-        mediaRecorder = new MediaRecorder(stream, options);
-      } catch (_) {
-        try {
-          mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
-        } catch (__) {
-          mediaRecorder = new MediaRecorder(stream);
-        }
-      }
-
-      mediaRecorder.ondataavailable = (ev) => {
-        if (ev.data && ev.data.size > 0) recordChunks.push(ev.data);
-      };
-
-      mediaRecorder.onstop = () => {
-        const elapsedSec = (Date.now() - recordStartAt) / 1000;
-        const wasCanceled = recordCanceling;
-        const finalMime = (mediaRecorder && mediaRecorder.mimeType) || mimeType || 'audio/webm';
-        stopMicStream();
-        mediaRecorder = null;
-        resetPttUi();
-
-        if (wasCanceled) {
-          showToast('已取消语音发送', 'info');
+      socket.emit('voice_join', async (res) => {
+        toggleBtn.disabled = false;
+        if (!res || !res.ok) {
+          leaveVoiceRoom(false);
+          showToast(res?.error || '加入语音失败', 'error');
           return;
         }
-        if (elapsedSec < 0.45 || recordChunks.length === 0) {
-          showToast('按住时间太短，未发送', 'warn');
-          return;
+        showToast('已接入实时语音（点击按钮可随时闭麦）', 'success');
+        // Newcomer initiates WebRTC offers to all existing peers in the voice room
+        const peers = res.peers || [];
+        for (const peer of peers) {
+          try {
+            const entry = createPeerConnection(peer.playerId);
+            const offer = await entry.pc.createOffer();
+            await entry.pc.setLocalDescription(offer);
+            socket.emit('voice_signal', {
+              targetPlayerId: peer.playerId,
+              sdp: entry.pc.localDescription
+            });
+          } catch (_) {}
         }
-
-        const blob = new Blob(recordChunks, { type: finalMime });
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          const dataUrl = String(reader.result || '');
-          const commaIdx = dataUrl.indexOf(',');
-          if (commaIdx === -1) return;
-          const audioBase64 = dataUrl.slice(commaIdx + 1);
-          const dur = Math.min(10, Math.max(1, Math.round(elapsedSec)));
-          socket.emit('send_voice', { audioBase64, mimeType: finalMime, durationSec: dur }, (res) => {
-            if (!res || !res.ok) {
-              showToast(res?.error || '语音发送失败', 'error');
-            } else if (state?.me?.id) {
-              showBubble(state.me.id, { text: `🎙️ 已发语音 ${dur}"`, durationMs: 3200 });
-            }
-          });
-        };
-        reader.readAsDataURL(blob);
-      };
-
-      recordStartAt = Date.now();
-      try {
-        mediaRecorder.start(250);
-      } catch (_) {
-        mediaRecorder.start();
-      }
-      pttBtn.textContent = '🔴 松开发送 0s';
-      recordTimer = setInterval(() => {
-        const sec = (Date.now() - recordStartAt) / 1000;
-        if (sec >= 10) {
-          stopPttRecording();
-          return;
-        }
-        if (!recordCanceling) {
-          pttBtn.textContent = `🔴 松开发送 ${sec.toFixed(1)}s`;
-        }
-      }, 150);
-    } catch (err) {
-      pttPressed = false;
-      stopMicStream();
-      resetPttUi();
-      showToast('无法使用麦克风，请允许浏览器麦克风权限', 'error');
+      });
+    } catch (_) {
+      toggleBtn.disabled = false;
+      updateVoiceUi();
+      showToast('无法打开麦克风，请在浏览器中允许麦克风权限', 'error');
     }
   }
 
-  function stopPttRecording() {
-    if (!pttPressed) return;
-    pttPressed = false;
-    if (mediaRecorder && mediaRecorder.state === 'recording') {
-      try {
-        mediaRecorder.stop();
-      } catch (_) {
-        stopMicStream();
-        resetPttUi();
-      }
-    } else {
-      stopMicStream();
-      resetPttUi();
+  function leaveVoiceRoom(notifyServer = true) {
+    if (notifyServer && inVoiceRoom) {
+      socket.emit('voice_leave', () => {});
     }
+    inVoiceRoom = false;
+    micMuted = false;
+    for (const peerId of [...rtcPeers.keys()]) {
+      closePeerConnection(peerId);
+    }
+    if (localVoiceStream) {
+      localVoiceStream.getTracks().forEach((t) => t.stop());
+      localVoiceStream = null;
+    }
+    updateVoiceUi();
   }
 
-  pttBtn.addEventListener('contextmenu', (e) => e.preventDefault());
-  pttBtn.addEventListener('pointerdown', (e) => {
-    try { pttBtn.setPointerCapture(e.pointerId); } catch (_) {}
-    startPttRecording(e);
-  });
-  pttBtn.addEventListener('pointermove', (e) => {
-    if (!pttPressed || !mediaRecorder) return;
-    const dy = recordStartY - (e.clientY || 0);
-    const shouldCancel = dy > 55;
-    if (shouldCancel !== recordCanceling) {
-      recordCanceling = shouldCancel;
-      pttBtn.classList.toggle('canceling', recordCanceling);
-      if (recordCanceling) pttBtn.textContent = '松开取消发送';
+  function toggleVoiceMic() {
+    if (!inVoiceRoom) {
+      joinVoiceRoom();
+      return;
     }
-  });
-  pttBtn.addEventListener('pointerup', () => stopPttRecording());
-  pttBtn.addEventListener('pointercancel', () => {
-    // Mobile OS long-press gestures can fire pointercancel; only cancel if user actually slid upward
-    stopPttRecording();
-  });
-
-  function playVoiceUrl(url, onDone) {
-    voiceAudio.pause();
-    voiceAudio.src = url;
-    try { voiceAudio.load(); } catch (_) {}
-    voiceAudio.onended = () => { if (onDone) onDone(); };
-    voiceAudio.onerror = () => { if (onDone) onDone(); };
-    const p = voiceAudio.play();
-    if (p && typeof p.catch === 'function') {
-      p.catch(() => {
-        showToast('收到语音，点一下绿色语音气泡即可播放', 'info');
-        if (onDone) onDone();
+    micMuted = !micMuted;
+    if (localVoiceStream) {
+      localVoiceStream.getAudioTracks().forEach((t) => {
+        t.enabled = !micMuted;
       });
     }
+    socket.emit('voice_mute_state', { muted: micMuted }, () => {});
+    updateVoiceUi();
   }
 
-  function playNextVoice() {
-    if (isPlayingVoice || voiceMuted) return;
-    const next = voiceQueue.shift();
-    if (!next) return;
-    isPlayingVoice = true;
-    playVoiceUrl(next.audioUrl, () => {
-      isPlayingVoice = false;
-      playNextVoice();
-    });
-  }
+  $('btn-voice-toggle').addEventListener('click', () => toggleVoiceMic());
+  $('btn-voice-leave').addEventListener('click', () => {
+    leaveVoiceRoom(true);
+    showToast('已退出实时语音', 'info');
+  });
 
   // ==================== NON-BLOCKING EMOTE TRAY & BOTTOM CHAT ====================
   function setChatTarget(player) {
@@ -1459,6 +1399,11 @@
           ? `<div class="seat-bubble ${bubble.isVoice ? 'is-voice' : ''} ${isFreshBubble ? 'bubble-enter' : ''}" ${bubble.isVoice ? `data-replay-voice="${p.id}"` : ''}>${escapeHtml(bubble.text)}</div>`
           : '';
 
+        const voiceInfo = voiceMembers.get(p.id);
+        const voiceBadge = voiceInfo
+          ? `<span class="voice-mic-tag" title="${voiceInfo.muted ? '已闭麦' : '开麦中'}">${voiceInfo.muted ? '🔇' : '🎙️'}</span>`
+          : '';
+
         seatsHtml.push(
           `<div class="seat" data-pos="${visualPos}">
             <div class="${cls}" data-player-id="${p.id}" title="点击发送常用语">
@@ -1466,7 +1411,7 @@
               ${roleChip}
               ${betPill}
               <div class="seat-cards-row">${cardsHtml}</div>
-              <div class="seat-name">${p.isAdmin ? '👑 ' : ''}${escapeHtml(p.name)}</div>
+              <div class="seat-name">${p.isAdmin ? '👑 ' : ''}${escapeHtml(p.name)}${voiceBadge}</div>
               <div class="seat-chips">${p.chips}</div>
               ${p.pendingRebuy > 0 ? `<div class="seat-pending">+${p.pendingRebuy} 下局生效</div>` : ''}
               ${subTag ? `<div class="seat-action-tag">${escapeHtml(subTag)}</div>` : ''}
@@ -1482,17 +1427,6 @@
         socket.emit('take_seat', { seat: Number(el.dataset.sit) }, (res) => {
           if (!res?.ok) showToast(res?.error || '入座失败', 'error');
         });
-      });
-    });
-
-    $('seats-layer').querySelectorAll('[data-replay-voice]').forEach((el) => {
-      el.addEventListener('click', (e) => {
-        e.stopPropagation();
-        unlockAudioOnce();
-        const b = activeBubbles.get(el.dataset.replayVoice);
-        if (b && b.audioUrl) {
-          playVoiceUrl(b.audioUrl);
-        }
       });
     });
 
@@ -1621,20 +1555,52 @@
     showBubble(fromPlayerId, { text, durationMs: 4500 });
   });
 
-  socket.on('voice_message', (msg) => {
-    if (!msg || !msg.fromPlayerId || !msg.audioBase64) return;
-    const audioUrl = base64ToBlobUrl(msg.audioBase64, msg.mimeType || 'audio/webm');
-    const dur = msg.durationSec || 1;
-    showBubble(msg.fromPlayerId, {
-      text: `🔊 语音 ${dur}"`,
-      isVoice: true,
-      audioUrl,
-      durationMs: Math.max(8000, dur * 1000 + 4500)
-    });
-    if (!voiceMuted) {
-      voiceQueue.push({ ...msg, audioUrl });
-      playNextVoice();
+  socket.on('voice_members_update', ({ members } = {}) => {
+    voiceMembers.clear();
+    for (const m of members || []) {
+      voiceMembers.set(m.playerId, { muted: Boolean(m.muted) });
     }
+    if (state) renderState();
+  });
+
+  socket.on('voice_peer_left', ({ playerId }) => {
+    closePeerConnection(playerId);
+  });
+
+  socket.on('voice_signal', async ({ fromPlayerId, sdp, candidate } = {}) => {
+    if (!inVoiceRoom || !fromPlayerId) return;
+    try {
+      let entry = rtcPeers.get(fromPlayerId);
+      if (sdp) {
+        if (sdp.type === 'offer') {
+          entry = createPeerConnection(fromPlayerId);
+          await entry.pc.setRemoteDescription(new RTCSessionDescription(sdp));
+          for (const c of entry.pendingCandidates) {
+            await entry.pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+          }
+          entry.pendingCandidates = [];
+          const answer = await entry.pc.createAnswer();
+          await entry.pc.setLocalDescription(answer);
+          socket.emit('voice_signal', {
+            targetPlayerId: fromPlayerId,
+            sdp: entry.pc.localDescription
+          });
+        } else if (sdp.type === 'answer' && entry) {
+          await entry.pc.setRemoteDescription(new RTCSessionDescription(sdp));
+          for (const c of entry.pendingCandidates) {
+            await entry.pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+          }
+          entry.pendingCandidates = [];
+        }
+      } else if (candidate) {
+        if (!entry) entry = createPeerConnection(fromPlayerId);
+        if (entry.pc.remoteDescription && entry.pc.remoteDescription.type) {
+          await entry.pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(() => {});
+        } else {
+          entry.pendingCandidates.push(candidate);
+        }
+      }
+    } catch (_) {}
   });
 
   socket.on('room_state', (newState) => {
@@ -1647,6 +1613,7 @@
   });
 
   socket.on('kicked', ({ message }) => {
+    leaveVoiceRoom(false);
     showToast(message || '你已被移出房间', 'error');
     clearSession();
     activeSession = null;
@@ -1654,6 +1621,7 @@
   });
 
   socket.on('replaced', ({ message }) => {
+    leaveVoiceRoom(false);
     showToast(message || '你的账号已在另一台设备登录', 'warn');
     clearSession();
     activeSession = null;

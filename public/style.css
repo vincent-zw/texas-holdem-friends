@@ -731,24 +731,42 @@ input:focus, select:focus {
   right: 22px;
   transform: none;
 }
-.btn-ptt {
+.btn-voice {
+  height: 36px;
+  min-width: 102px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 9px;
+  flex-shrink: 0;
   background: #1e293b;
   color: #f8fafc;
   border: 1px solid #38bdf8;
-  user-select: none;
-  -webkit-user-select: none;
-  touch-action: none;
 }
-.btn-ptt.recording {
-  background: var(--danger);
-  border-color: #fca5a5;
-  color: #fff;
-  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.35);
+.btn-voice.live {
+  background: rgba(34, 197, 94, 0.22);
+  border-color: #22c55e;
+  color: #bbf7d0;
 }
-.btn-ptt.canceling {
-  background: #64748b;
-  border-color: #cbd5e1;
-  color: #fff;
+.btn-voice.muted {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: #f87171;
+  color: #fecaca;
+}
+.btn-voice-leave {
+  height: 36px;
+  padding: 0 9px;
+  border-radius: 9px;
+  background: rgba(239, 68, 68, 0.18);
+  border: 1px solid rgba(239, 68, 68, 0.5);
+  color: #fca5a5;
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.voice-mic-tag {
+  font-size: 11px;
+  margin-left: 3px;
 }
 @keyframes bubblePop {
   from { opacity: 0; transform: translate(-50%, 6px) scale(0.92); }
@@ -1747,10 +1765,15 @@ body.stealth-mode .btn-gold,
 body.stealth-mode .btn-danger,
 body.stealth-mode .btn-accent,
 body.stealth-mode .btn-ghost,
-body.stealth-mode .btn-ptt {
+body.stealth-mode .btn-voice,
+body.stealth-mode .btn-voice-leave {
   background: #282c34;
   color: #d7dae0;
   border: 1px solid #3b4048;
+}
+body.stealth-mode .btn-voice.live {
+  border-color: #98c379;
+  color: #98c379;
 }
 body.stealth-mode .btn-primary {
   background: #2c3645;
