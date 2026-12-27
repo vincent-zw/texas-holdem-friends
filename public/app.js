@@ -104,6 +104,7 @@
   let tipIndex = Math.floor(Math.random() * POKER_TIPS.length);
   let lastTipHandNumber = -1;
   let tipsHidden = localStorage.getItem(TIPS_HIDDEN_KEY) === '1';
+  let logFilter = 'all'; // all | hand | chat | chips
 
   // Voice speaker mute state
   let voiceMuted = false;
@@ -425,7 +426,7 @@
     document.title = stealthMode ? 'Q4 项目进度看板 - 工作台' : '朋友局德州扑克';
     const btn = $('btn-toggle-stealth');
     if (btn) {
-      btn.textContent = stealthMode ? '🃏 还原正常绿桌' : '💼 办公模式（摸鱼伪装）';
+      btn.textContent = stealthMode ? '还原' : '办公';
     }
   }
 
@@ -472,7 +473,6 @@
   });
 
   $('btn-toggle-stealth').addEventListener('click', () => {
-    closeMoreMenu();
     toggleStealthMode(false);
   });
 
@@ -545,6 +545,67 @@
   $('btn-close-log').addEventListener('click', () => {
     $('log-drawer').classList.add('hidden');
   });
+
+  $('log-filters').querySelectorAll('[data-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      logFilter = btn.dataset.filter;
+      $('log-filters').querySelectorAll('[data-filter]').forEach((b) => b.classList.toggle('active', b === btn));
+      renderActionLog();
+    });
+  });
+
+  function classifyLogEntry(msg) {
+    if (msg.startsWith('--- 第')) return { kind: 'hand-start', group: 'hand' };
+    if (msg.startsWith('🏆')) return { kind: 'win', group: 'hand' };
+    if (msg.startsWith('翻牌：') || msg.startsWith('转牌：') || msg.startsWith('河牌：') || msg.startsWith('🃏')) {
+      return { kind: 'board', group: 'hand' };
+    }
+    if (msg.startsWith('💬')) return { kind: 'chat', group: 'chat' };
+    if (msg.includes('补码') || msg.includes('管理员') || msg.includes('盲注') || msg.includes('退码')) {
+      return { kind: 'chips', group: 'chips' };
+    }
+    return { kind: 'normal', group: 'hand' };
+  }
+
+  function formatLogMessageHtml(msg) {
+    // Escape first, then prettify card codes like As, 10h, Kd, 7c into crisp colored suit symbols
+    const escaped = escapeHtml(msg);
+    return escaped.replace(/\b(10|[2-9JQKA])([shdc])\b/g, (_m, rank, suit) => {
+      const sym = SUIT_SYMBOLS[suit] || suit;
+      const cls = RED_SUITS.has(suit) ? 'log-suit-red' : 'log-suit-blk';
+      return `<span class="${cls}">${rank}${sym}</span>`;
+    });
+  }
+
+  function renderActionLog() {
+    if (!state) return;
+    const listEl = $('action-log-list');
+    const wasAtBottom = listEl.scrollHeight - listEl.scrollTop - listEl.clientHeight < 40;
+
+    const entries = (state.actionLog || []).filter((l) => {
+      if (logFilter === 'all') return true;
+      return classifyLogEntry(l.message || '').group === logFilter;
+    });
+
+    listEl.innerHTML = entries.length
+      ? entries
+          .map((l) => {
+            const { kind } = classifyLogEntry(l.message || '');
+            const t = l.time
+              ? new Date(l.time).toLocaleTimeString('zh-CN', { hour12: false })
+              : '';
+            return `<div class="log-entry kind-${kind}">
+              <span class="log-time">${t}</span>
+              <span class="log-msg">${formatLogMessageHtml(l.message)}</span>
+            </div>`;
+          })
+          .join('')
+      : '<div class="tip-text" style="text-align:center;margin-top:20px;">暂无此类记录</div>';
+
+    if (wasAtBottom) {
+      listEl.scrollTop = listEl.scrollHeight;
+    }
+  }
 
   $('chat-form').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -1437,11 +1498,8 @@
       });
     });
 
-    // Action log
-    $('action-log-list').innerHTML = (state.actionLog || [])
-      .map((l) => `<div>${escapeHtml(l.message)}</div>`)
-      .join('');
-    $('action-log-list').scrollTop = $('action-log-list').scrollHeight;
+    // Action log (200 entries, color-coded, filterable, with colored suit symbols)
+    renderActionLog();
 
     // Bottom bar info
     const meFull = state.players.find((p) => p.id === state.me?.id);

@@ -63,7 +63,7 @@ class PokerRoom {
       time: Date.now(),
       message
     });
-    if (this.actionLog.length > 60) {
+    if (this.actionLog.length > 300) {
       this.actionLog.shift();
     }
   }
@@ -1125,7 +1125,7 @@ class PokerRoom {
       rebuyRequests: viewer && viewer.isAdmin ? this.rebuyRequests : this.rebuyRequests.filter((r) => r.playerId === viewerId),
       pendingRebuyCount: this.rebuyRequests.length,
       ledger: this.getLedgerSummary(),
-      actionLog: this.actionLog.slice(-25),
+      actionLog: this.actionLog.slice(-200),
       me: viewer
         ? {
             id: viewer.id,
