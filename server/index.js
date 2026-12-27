@@ -514,7 +514,6 @@ io.on('connection', (socket) => {
 
       const target = targetPlayerId && targetPlayerId !== playerId ? room.players.get(targetPlayerId) : null;
       const display = target ? `@${target.name} ${clean}` : clean;
-      room.log(`💬 ${sender.name}：${display}`);
 
       io.to(room.id).emit('seat_bubble', {
         fromPlayerId: sender.id,
@@ -524,7 +523,6 @@ io.on('connection', (socket) => {
         text: display,
         time: Date.now()
       });
-      broadcastRoom(room);
       return {};
     });
   });

@@ -603,19 +603,6 @@
     }
   }
 
-  $('chat-form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const text = $('chat-input').value.trim();
-    if (!text) return;
-    socket.emit('chat_message', { text }, (res) => {
-      if (res && res.ok) {
-        $('chat-input').value = '';
-      } else {
-        showToast(res?.error || '发送失败', 'error');
-      }
-    });
-  });
-
   // ==================== SEAT & GAME CONTROLS ====================
   $('btn-sit-out').addEventListener('click', () => {
     if (!state || !state.me) return;

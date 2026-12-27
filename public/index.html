@@ -125,7 +125,7 @@
               <span id="hdr-hand">#0</span>
             </div>
             <button type="button" id="btn-toggle-audio" class="more-menu-item">🔊 听筒声音：开启</button>
-            <button type="button" id="btn-toggle-log" class="more-menu-item">📜 牌局记录与聊天</button>
+            <button type="button" id="btn-toggle-log" class="more-menu-item">📜 牌局记录</button>
             <button type="button" id="btn-toggle-tips" class="more-menu-item">💡 打法攻略条：显示</button>
           </div>
         </div>
@@ -156,23 +156,18 @@
         <div id="seats-layer" class="seats-layer"></div>
       </div>
 
-      <!-- Collapsible Log / Chat Drawer -->
+      <!-- Collapsible Action Log Drawer -->
       <aside id="log-drawer" class="log-drawer hidden">
         <div class="drawer-header">
-          <span>牌局记录与聊天（最近 200 条）</span>
+          <span>牌局记录（最近 200 条）</span>
           <button id="btn-close-log" class="icon-btn">✕</button>
         </div>
         <div class="log-filters" id="log-filters">
           <button type="button" class="log-filter-btn active" data-filter="all">全部</button>
-          <button type="button" class="log-filter-btn" data-filter="hand">牌局</button>
-          <button type="button" class="log-filter-btn" data-filter="chat">聊天</button>
+          <button type="button" class="log-filter-btn" data-filter="hand">仅牌局</button>
           <button type="button" class="log-filter-btn" data-filter="chips">补码/管理</button>
         </div>
         <div id="action-log-list" class="log-list"></div>
-        <form id="chat-form" class="chat-form">
-          <input type="text" id="chat-input" maxlength="80" placeholder="说点什么..." />
-          <button type="submit" class="btn btn-sm btn-primary">发送</button>
-        </form>
       </aside>
     </main>
 
