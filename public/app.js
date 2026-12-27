@@ -8,6 +8,34 @@
   });
   const STORAGE_KEY = 'texas_holdem_session_v1';
   const STEALTH_KEY = 'texas_holdem_stealth_v1';
+  const TIPS_HIDDEN_KEY = 'texas_holdem_tips_hidden_v1';
+
+  const POKER_TIPS = [
+    '位置就是力量：按钮位(D)最后行动信息最多，可比前位玩更宽的起手牌',
+    '起手牌纪律：7-2、9-3、J-4 等杂色烂牌果断弃牌，少进池能省一半筹码',
+    '翻前拿到好牌尽量加注 2.5–3 倍大盲，少平跟（Limp），主动拿话语权',
+    '2-4 法则：翻牌圈听牌概率 ≈ 出路数×4%，转牌圈 ≈ 出路数×2%',
+    '四张同花（9张出路）：翻牌圈到河牌成同花概率约 35%，约三分之一',
+    '两头顺子（8张出路）：翻牌圈成顺子概率约 32%，转牌圈只剩约 17%',
+    '卡顺只有 4 张出路，转牌圈成牌概率不到 9%，对手重注时果断放手',
+    '顶对弱踢脚（如 A-4 击中 A）适合控池过牌/跟小注，别轻易打光全下',
+    '朋友局里，河牌突然超池重注或加注，大概率是真的大牌而非纯偷鸡',
+    '中小对子（22–77）适合低成本看翻牌击中暗三条（概率约 12%）',
+    '在按钮位遇到前面全部弃牌，可以用较宽范围加注尝试偷盲',
+    '持续下注（C-bet）：翻前你加注，翻牌面干燥（如 K-7-2 彩虹）可打半池施压',
+    '牌面有 3 张同花或连张时，单凭一对要警惕对手已经成同花或顺子',
+    '底池赔率：跟注 100 赢 300 只需 25% 胜率就划算，算清赔率再决定跟不跟',
+    '不要因为已经往底池投了筹码就不舍得弃牌，沉没成本最容易让人上头',
+    '输掉大底池后深呼吸，先紧打几手稳住心态，避免情绪化（Tilt）乱跟',
+    '同花连张（如 98s、JTs）多人底池隐含赔率高，击中大牌能赢走对手满池',
+    '拿到 AA/KK 别老想着慢打埋伏，翻前正常加注做大底池才是长期盈利之道',
+    '手握强听牌（同花+顺子双听，15张出路）翻牌圈胜率超 54%，可主动半诈唬加注',
+    '观察对手习惯：有人只拿大牌才加注，有人爱河牌偷鸡，针对性调整打法',
+    '在大盲位面对小额加注，因为已投入 1 个大盲，可以用同花牌/连张适当防守',
+    '多人底池（4人以上看翻牌）尽量少纯偷鸡，击中强牌直接打价值更稳',
+    '手牌 A-K 翻前虽强，但若翻牌完全没中且面对重注，该放手时也要果断',
+    '两对以上强牌遇到安全牌面，分三条街打 1/2–2/3 池慢慢榨取最大价值'
+  ];
 
   const SUIT_SYMBOLS = { s: '♠', h: '♥', d: '♦', c: '♣' };
   const RED_SUITS = new Set(['h', 'd']);
@@ -57,6 +85,9 @@
   let hasConnectedOnce = false;
   let emoteTargetId = null;
   const activeBubbles = new Map(); // playerId -> { text, isVoice, audioUrl, timer }
+  let tipIndex = Math.floor(Math.random() * POKER_TIPS.length);
+  let lastTipHandNumber = -1;
+  let tipsHidden = localStorage.getItem(TIPS_HIDDEN_KEY) === '1';
 
   // Voice PTT & playback state
   let voiceMuted = false;
@@ -168,10 +199,11 @@
   function setConnStatus(status) {
     const el = $('conn-status');
     if (!el) return;
-    el.className = `conn-badge ${status}`;
-    if (status === 'online') el.textContent = '● 在线';
-    else if (status === 'reconnecting') el.textContent = '● 重连中...';
-    else el.textContent = '● 已断开';
+    el.className = `conn-dot ${status}`;
+    el.textContent = '●';
+    if (status === 'online') el.title = '在线';
+    else if (status === 'reconnecting') el.title = '重连中...';
+    else el.title = '已断开';
   }
 
   function rejoinActiveRoom(silent = false) {
@@ -379,7 +411,7 @@
     document.title = stealthMode ? 'Q4 项目进度看板 - 工作台' : '朋友局德州扑克';
     const btn = $('btn-toggle-stealth');
     if (btn) {
-      btn.textContent = stealthMode ? '还原' : '办公';
+      btn.textContent = stealthMode ? '🃏 还原正常绿桌' : '💼 办公模式（摸鱼伪装）';
     }
   }
 
@@ -392,14 +424,64 @@
     }
   }
 
-  applyStealthMode();
+  function applyTipsVisibility() {
+    $('tips-bar').classList.toggle('hidden', tipsHidden);
+    const btn = $('btn-toggle-tips');
+    if (btn) {
+      btn.textContent = tipsHidden ? '💡 打法攻略条：已隐藏' : '💡 打法攻略条：显示';
+    }
+  }
 
-  $('btn-toggle-stealth').addEventListener('click', () => toggleStealthMode(false));
+  function renderTipText() {
+    $('tip-text').textContent = `💡 ${POKER_TIPS[tipIndex % POKER_TIPS.length]}`;
+  }
+
+  function closeMoreMenu() {
+    $('more-menu').classList.add('hidden');
+  }
+
+  applyStealthMode();
+  applyTipsVisibility();
+  renderTipText();
+
+  $('btn-more-menu').addEventListener('click', (e) => {
+    e.stopPropagation();
+    $('more-menu').classList.toggle('hidden');
+  });
+
+  document.addEventListener('pointerdown', (e) => {
+    if (!$('more-menu').classList.contains('hidden')) {
+      if (!e.target.closest('.more-menu-wrap')) {
+        closeMoreMenu();
+      }
+    }
+  });
+
+  $('btn-toggle-stealth').addEventListener('click', () => {
+    closeMoreMenu();
+    toggleStealthMode(false);
+  });
+
+  $('btn-toggle-tips').addEventListener('click', () => {
+    tipsHidden = !tipsHidden;
+    localStorage.setItem(TIPS_HIDDEN_KEY, tipsHidden ? '1' : '0');
+    applyTipsVisibility();
+    closeMoreMenu();
+  });
+
+  $('btn-next-tip').addEventListener('click', () => {
+    tipIndex = (tipIndex + 1) % POKER_TIPS.length;
+    renderTipText();
+  });
+
+  $('btn-open-guide').addEventListener('click', () => {
+    openModal('guide-modal');
+  });
 
   // Desktop quick panic key: press Esc to toggle stealth mode (when no modal is open)
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    const anyModalOpen = ['rebuy-modal', 'ledger-modal', 'admin-modal'].some(
+    const anyModalOpen = ['rebuy-modal', 'ledger-modal', 'admin-modal', 'guide-modal'].some(
       (id) => !$(id).classList.contains('hidden')
     );
     if (!anyModalOpen && !$('game-view').classList.contains('hidden')) {
@@ -410,7 +492,8 @@
   $('btn-toggle-audio').addEventListener('click', () => {
     unlockAudioOnce();
     voiceMuted = !voiceMuted;
-    $('btn-toggle-audio').textContent = voiceMuted ? '🔇' : '🔊';
+    $('btn-toggle-audio').textContent = voiceMuted ? '🔇 语音播报：已静音' : '🔊 语音播报：开启';
+    closeMoreMenu();
     if (voiceMuted) {
       voiceAudio.pause();
       voiceQueue.length = 0;
@@ -437,6 +520,7 @@
   });
 
   $('btn-toggle-log').addEventListener('click', () => {
+    closeMoreMenu();
     $('log-drawer').classList.toggle('hidden');
   });
   $('btn-close-log').addEventListener('click', () => {
@@ -1217,7 +1301,16 @@
       ? `${state.smallBlind}/${state.bigBlind}→${state.pendingBlinds.smallBlind}/${state.pendingBlinds.bigBlind}`
       : `${state.smallBlind}/${state.bigBlind}`;
     $('hdr-blinds').textContent = blindTxt;
-    $('hdr-hand').textContent = `#${state.handNumber}`;
+    $('hdr-hand').textContent = `第 ${state.handNumber} 局`;
+
+    // Rotate strategy tip on each new hand
+    if (state.handNumber !== lastTipHandNumber) {
+      lastTipHandNumber = state.handNumber;
+      if (state.handNumber > 0) {
+        tipIndex = (tipIndex + 1) % POKER_TIPS.length;
+        renderTipText();
+      }
+    }
 
     // Admin button & badge
     const isAdmin = Boolean(state.me?.isAdmin);

@@ -245,27 +245,172 @@ input:focus, select:focus {
 .top-bar {
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-  padding: 6px 12px;
+  padding: 6px 10px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 6px;
+  flex-wrap: nowrap;
+  position: relative;
+  z-index: 45;
+  flex-shrink: 0;
 }
 .top-left {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: nowrap;
   min-width: 0;
-  overflow: hidden;
 }
 .top-right {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: nowrap;
   flex-shrink: 0;
+}
+.conn-dot {
+  font-size: 11px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.conn-dot.online { color: #4ade80; }
+.conn-dot.reconnecting { color: #facc15; }
+.conn-dot.offline { color: #f87171; }
+
+.more-menu-wrap {
+  position: relative;
+}
+.more-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 210px;
+  background: rgba(15, 23, 42, 0.98);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 60;
+}
+.more-menu-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 8px 7px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+  gap: 6px;
+}
+.more-menu-meta strong {
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.more-menu-item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.more-menu-item:hover, .more-menu-item:active {
+  background: var(--surface-2);
+}
+
+/* Slim 1-Row Strategy Tips Strip */
+.tips-bar {
+  background: rgba(15, 23, 42, 0.92);
+  border-bottom: 1px solid rgba(44, 58, 82, 0.75);
+  padding: 4px 10px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+  z-index: 10;
+}
+.tip-text-inline {
+  font-size: 12px;
+  color: #cbd5e1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+}
+.tips-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.tip-mini-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.tip-mini-btn:hover { background: rgba(255, 255, 255, 0.12); }
+.tip-guide-btn {
+  color: #fde047;
+  border-color: rgba(234, 179, 8, 0.35);
+}
+
+/* Guide Modal Styling */
+.guide-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.guide-section h4 {
+  font-size: 14px;
+  color: var(--gold);
+  margin-bottom: 6px;
+}
+.guide-rank-list, .guide-bullets {
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #e2e8f0;
+}
+.guide-kv {
+  display: flex;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px dashed rgba(44, 58, 82, 0.6);
+}
+.guide-kv span:first-child {
+  width: 96px;
+  flex-shrink: 0;
+  font-weight: 600;
+  color: #f8fafc;
+}
+.guide-body code {
+  background: #0b111e;
+  border: 1px solid var(--border);
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: #86efac;
+  font-size: 12px;
 }
 .room-title {
   font-weight: 700;
@@ -1247,31 +1392,23 @@ input:focus, select:focus {
 @media (max-width: 720px) {
   .top-bar {
     padding: 5px 8px;
-    gap: 5px;
+    gap: 4px;
   }
   .top-left {
-    width: 100%;
     gap: 4px;
-    justify-content: space-between;
   }
   .top-right {
-    width: 100%;
-    gap: 6px;
+    gap: 4px;
   }
-  .top-right .btn-sm {
-    flex: 1;
-    padding: 5px 6px;
-    font-size: 13px;
-  }
-  .room-title {
-    font-size: 13px;
-    max-width: 78px;
+  .top-right .btn-xs {
+    padding: 5px 8px;
+    font-size: 12px;
   }
   .pill-btn {
     font-size: 11px;
-    padding: 2px 6px;
+    padding: 3px 7px;
   }
-  .meta-badge, .conn-badge {
+  .meta-badge {
     font-size: 11px;
     padding: 2px 5px;
   }
@@ -1359,7 +1496,17 @@ body.stealth-mode .conn-badge {
   color: #7f8796;
   font-size: 11px;
 }
-body.stealth-mode .top-right .btn-sm {
+body.stealth-mode .tips-bar {
+  display: none !important;
+}
+body.stealth-mode .more-menu {
+  background: #1e2127;
+  border-color: #2c313c;
+}
+body.stealth-mode .more-menu-item {
+  color: #abb2bf;
+}
+body.stealth-mode .top-right .btn-xs {
   background: transparent !important;
   border: 1px solid #2c313c !important;
   color: #9da5b4 !important;

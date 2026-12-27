@@ -101,28 +101,45 @@
 
   <!-- ==================== GAME VIEW ==================== -->
   <div id="game-view" class="view hidden">
-    <!-- Top Bar -->
+    <!-- Compact Single-Row Top Bar -->
     <header class="top-bar">
       <div class="top-left">
-        <span id="hdr-room-name" class="room-title">德州局</span>
         <button id="btn-copy-invite" class="pill-btn" title="点击复制邀请链接">
           <strong id="hdr-room-id">------</strong> 📋
         </button>
         <span id="hdr-blinds" class="meta-badge">10/20</span>
-        <span id="hdr-hand" class="meta-badge">#0</span>
-        <span id="conn-status" class="conn-badge online">● 在线</span>
+        <span id="conn-status" class="conn-dot online" title="在线">●</span>
       </div>
       <div class="top-right">
-        <button id="btn-toggle-stealth" class="btn btn-sm btn-ghost" title="一键切换摸鱼/办公伪装界面（电脑可按 Esc）">办公</button>
-        <button id="btn-toggle-audio" class="btn btn-sm btn-ghost" title="开启或静音语音播报">🔊</button>
-        <button id="btn-open-rebuy" class="btn btn-sm btn-accent">补码</button>
-        <button id="btn-open-ledger" class="btn btn-sm btn-ghost">账本</button>
-        <button id="btn-open-admin" class="btn btn-sm btn-gold hidden">
+        <button id="btn-open-rebuy" class="btn btn-xs btn-accent">补码</button>
+        <button id="btn-open-ledger" class="btn btn-xs btn-ghost">账本</button>
+        <button id="btn-open-admin" class="btn btn-xs btn-gold hidden">
           管理 <span id="admin-badge" class="badge hidden">0</span>
         </button>
-        <button id="btn-toggle-log" class="btn btn-sm btn-ghost">记录</button>
+        <div class="more-menu-wrap">
+          <button id="btn-more-menu" class="btn btn-xs btn-ghost" title="更多功能">⋯</button>
+          <div id="more-menu" class="more-menu hidden">
+            <div class="more-menu-meta">
+              <strong id="hdr-room-name">德州局</strong>
+              <span id="hdr-hand">#0</span>
+            </div>
+            <button type="button" id="btn-toggle-stealth" class="more-menu-item">💼 办公模式（摸鱼伪装）</button>
+            <button type="button" id="btn-toggle-audio" class="more-menu-item">🔊 语音播报：开启</button>
+            <button type="button" id="btn-toggle-log" class="more-menu-item">📜 牌局记录与聊天</button>
+            <button type="button" id="btn-toggle-tips" class="more-menu-item">💡 打法攻略条：显示</button>
+          </div>
+        </div>
       </div>
     </header>
+
+    <!-- Slim 1-Row Texas Hold'em Strategy Tips Strip -->
+    <div id="tips-bar" class="tips-bar">
+      <span id="tip-text" class="tip-text-inline">💡 位置就是力量：按钮位(D)最后行动信息最多，可玩更宽的起手牌</span>
+      <div class="tips-actions">
+        <button type="button" id="btn-next-tip" class="tip-mini-btn" title="换一条攻略">换</button>
+        <button type="button" id="btn-open-guide" class="tip-mini-btn tip-guide-btn">速查</button>
+      </div>
+    </div>
 
     <!-- Main Poker Table -->
     <main class="table-stage">
@@ -356,6 +373,62 @@
         <div class="admin-section">
           <h4 class="section-title">玩家与筹码管理</h4>
           <div id="admin-players-list" class="admin-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== POKER STRATEGY GUIDE MODAL ==================== -->
+  <div id="guide-modal" class="modal hidden">
+    <div class="modal-backdrop" data-close="guide-modal"></div>
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h3>德州扑克实战速查手册</h3>
+        <button class="icon-btn" data-close="guide-modal">✕</button>
+      </div>
+      <div class="modal-body guide-body">
+        <div class="guide-section">
+          <h4>1. 牌型大小（从大到小）</h4>
+          <ol class="guide-rank-list">
+            <li><strong>皇家同花顺</strong>：同花色 10-J-Q-K-A</li>
+            <li><strong>同花顺</strong>：同花色五张顺子</li>
+            <li><strong>四条（金刚）</strong>：四张同点数 + 1 张单牌</li>
+            <li><strong>葫芦（满堂红）</strong>：三条 + 一对</li>
+            <li><strong>同花</strong>：五张同花色（不连续）</li>
+            <li><strong>顺子</strong>：五张连续点数（A-2-3-4-5 最小）</li>
+            <li><strong>三条</strong>：三张同点数 + 两张单牌</li>
+            <li><strong>两对</strong>：两组对子 + 一张单牌</li>
+            <li><strong>一对</strong>：一组对子 + 三张单牌</li>
+            <li><strong>高牌</strong>：无以上组合，按最大点数依次比大小</li>
+          </ol>
+        </div>
+
+        <div class="guide-section">
+          <h4>2. 起手牌强弱分级</h4>
+          <div class="guide-kv"><span>🔥 超强起手</span><span>AA、KK、QQ、JJ、AKs（同花）</span></div>
+          <div class="guide-kv"><span>💪 强起手牌</span><span>TT、99、AKo、AQs、AQo、AJs、KQs</span></div>
+          <div class="guide-kv"><span>🎯 位置好可玩</span><span>中小对子(22-88)、同花连张(JTs/98s/76s)、ATs/KJs</span></div>
+          <div class="guide-kv"><span>🚫 建议果断弃</span><span>杂色烂牌（如 7-2o、9-3o、J-4o、K-5o），少进池少流血</span></div>
+        </div>
+
+        <div class="guide-section">
+          <h4>3. 位置与下注尺度</h4>
+          <ul class="guide-bullets">
+            <li><strong>位置就是力量</strong>：大盲左侧（前位）要打紧；按钮位 D（最后行动）信息最多，可以打得更松更主动。</li>
+            <li><strong>翻前加注</strong>：拿到好牌尽量加注 <code>2.5–3 倍大盲</code>，少平跟（Limp），主动拿话语权。</li>
+            <li><strong>翻后下注</strong>：常规价值下注或持续下注打 <code>1/2 – 2/3 底池</code>；牌面湿润（易出同花/顺子）可适当打重。</li>
+          </ul>
+        </div>
+
+        <div class="guide-section">
+          <h4>4. 听牌成牌概率（实用 2-4 法则）</h4>
+          <ul class="guide-bullets">
+            <li><strong>翻牌圈（还有转+河两张）</strong>：成牌概率 ≈ <code>出路数 × 4%</code></li>
+            <li><strong>转牌圈（只剩河牌一张）</strong>：成牌概率 ≈ <code>出路数 × 2%</code></li>
+            <li><strong>四张同花（9 张出路）</strong>：翻牌圈约 <code>35%</code>，转牌圈约 <code>19%</code></li>
+            <li><strong>两头顺子（8 张出路）</strong>：翻牌圈约 <code>32%</code>，转牌圈约 <code>17%</code></li>
+            <li><strong>卡顺听牌（4 张出路）</strong>：翻牌圈约 <code>17%</code>，转牌圈约 <code>9%</code>（对手重注时慎追）</li>
+          </ul>
         </div>
       </div>
     </div>
