@@ -445,6 +445,31 @@ class PokerRoom {
     this.log(`${admin.name} 将管理员权限转让给了 ${target.name}`);
   }
 
+  autoReassignAdminIfOffline() {
+    const currentAdmin = [...this.players.values()].find((p) => p.isAdmin);
+    if (currentAdmin && currentAdmin.connected) return null;
+
+    // Pick best online replacement: seated & active > seated > any connected player
+    const candidates = [...this.players.values()].filter(
+      (p) => p.connected && (!currentAdmin || p.id !== currentAdmin.id)
+    );
+    if (candidates.length === 0) return null;
+
+    candidates.sort((a, b) => {
+      const score = (p) => (p.seat !== null && !p.sittingOut ? 3 : p.seat !== null ? 2 : 1);
+      const diff = score(b) - score(a);
+      if (diff !== 0) return diff;
+      return (a.seat ?? 99) - (b.seat ?? 99);
+    });
+
+    const nextAdmin = candidates[0];
+    const oldName = currentAdmin ? currentAdmin.name : '原管理员';
+    if (currentAdmin) currentAdmin.isAdmin = false;
+    nextAdmin.isAdmin = true;
+    this.log(`👑 ${oldName} 已离线，管理员权限已自动移交给 ${nextAdmin.name}`);
+    return { oldName, newAdmin: nextAdmin };
+  }
+
   updateSettings(adminId, { smallBlind, bigBlind, requireRebuyApproval, autoDeal, autoDealDelaySec, turnTimeoutSec, paused, defaultBuyIn }) {
     const admin = this._requireAdmin(adminId);
     if (typeof requireRebuyApproval === 'boolean') {

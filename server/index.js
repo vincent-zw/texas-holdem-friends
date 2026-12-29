@@ -72,7 +72,47 @@ function clearRoomTimers(roomId) {
   if (t.runoutTimer) clearTimeout(t.runoutTimer);
   if (t.nextHandTimer) clearTimeout(t.nextHandTimer);
   if (t.turnTimer) clearTimeout(t.turnTimer);
+  if (t.adminOfflineTimer) clearTimeout(t.adminOfflineTimer);
   roomTimers.set(roomId, {});
+}
+
+function clearAdminOfflineTimer(roomId) {
+  const t = roomTimers.get(roomId);
+  if (t && t.adminOfflineTimer) {
+    clearTimeout(t.adminOfflineTimer);
+    t.adminOfflineTimer = null;
+  }
+}
+
+function scheduleAdminReassignIfOffline(room) {
+  clearAdminOfflineTimer(room.id);
+  const admin = [...room.players.values()].find((p) => p.isAdmin);
+  if (!admin || admin.connected) return;
+
+  const entry = roomTimers.get(room.id) || {};
+  entry.adminOfflineTimer = setTimeout(() => {
+    try {
+      if (!rooms.has(room.id)) return;
+      const res = room.autoReassignAdminIfOffline();
+      if (res) {
+        io.to(room.id).emit('toast', {
+          type: 'info',
+          message: `👑 ${res.oldName} 已离线，管理员已自动移交给 ${res.newAdmin.name}`
+        });
+        broadcastRoom(room);
+      }
+    } catch (_) {}
+  }, 30000);
+  roomTimers.set(room.id, entry);
+}
+
+function maybeResumeAutoDeal(room) {
+  if (room.handNumber <= 0 || room.isHandActive() || room.paused || !room.autoDeal) return;
+  const entry = roomTimers.get(room.id);
+  if (entry && entry.nextHandTimer) return; // already scheduled
+  if (room.getEligiblePlayersForNextHand().length >= 2) {
+    scheduleNextHandIfReady(room);
+  }
 }
 
 function clearTurnTimer(room) {
@@ -275,12 +315,16 @@ io.on('connection', (socket) => {
       currentRoomId = roomId;
       currentPlayerId = player.id;
       socket.join(roomId);
+      if (player.isAdmin) {
+        clearAdminOfflineTimer(room.id);
+      }
       // If this player reconnected while it's their turn, restore normal turn timeout
       if (room.isHandActive() && player.seat === room.turnSeat) {
         syncTurnTimer(room);
       }
       broadcastRoom(room);
       broadcastVoiceMembers(roomId);
+      maybeResumeAutoDeal(room);
 
       return { roomId, playerId: player.id, token: player.token, reconnected, tookOver };
     });
@@ -291,6 +335,7 @@ io.on('connection', (socket) => {
       const { room, playerId } = getContext();
       room.takeSeat(playerId, Number(seat));
       broadcastRoom(room);
+      maybeResumeAutoDeal(room);
       return {};
     });
   });
@@ -320,6 +365,7 @@ io.on('connection', (socket) => {
       const { room, playerId } = getContext();
       room.toggleSitOut(playerId, sitOut);
       broadcastRoom(room);
+      maybeResumeAutoDeal(room);
       return {};
     });
   });
@@ -638,6 +684,10 @@ io.on('connection', (socket) => {
       const p = room.players.get(currentPlayerId);
       if (room.isHandActive() && p && p.seat === room.turnSeat) {
         syncTurnTimer(room);
+      }
+      // If the admin disconnected, auto-reassign admin to an online player after 30s grace period
+      if (p && p.isAdmin) {
+        scheduleAdminReassignIfOffline(room);
       }
       broadcastRoom(room);
     }

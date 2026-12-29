@@ -303,3 +303,22 @@ test('Out-of-turn standUp mid-hand folds cleanly and ends hand when 1 player rem
   assert.equal(nonActor.seat, null);
   assert.equal(room.winners[0].playerId, actor.id);
 });
+
+test('Auto-reassigns admin to an active online player when current admin is offline', () => {
+  const room = new PokerRoom({ id: 'TEST12', defaultBuyIn: 1000 });
+  const { player: admin } = room.addPlayer({ name: '老王', socketId: 's1', isAdmin: true });
+  const { player: p2 } = room.addPlayer({ name: '小李', socketId: 's2' });
+  const { player: p3 } = room.addPlayer({ name: '张三', socketId: 's3' });
+
+  // While admin is online -> no reassignment
+  assert.equal(room.autoReassignAdminIfOffline(), null);
+
+  // p2 sits out, admin disconnects -> p3 (seated & active) should be chosen over p2
+  room.toggleSitOut(p2.id, true);
+  room.markDisconnected(admin.id, 's1');
+  const res = room.autoReassignAdminIfOffline();
+  assert.ok(res);
+  assert.equal(admin.isAdmin, false);
+  assert.equal(res.newAdmin.id, p3.id);
+  assert.equal(p3.isAdmin, true);
+});
